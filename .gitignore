@@ -1,0 +1,5 @@
+# Prepared trees: disposable, rebuilt by scripts/prepare-tree.sh.
+work/
+target/
+# Never committed in any project of this chain.
+.epico/

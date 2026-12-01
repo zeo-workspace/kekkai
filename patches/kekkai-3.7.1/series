@@ -1,0 +1,35 @@
+# Apply order for kekkai 3.7.1 = upstream ai-jail v3.7.1 (see ../../upstream).
+#
+# The first twelve are the series sys-apps/ai-jail-3.7.1-r2 shipped, byte for byte and in
+# its PATCHES+=() order: check-sync.sh --prefix proves that against the overlay ebuild.
+# They keep their ai-jail- names because each is written against ai-jail and is a
+# candidate for an upstream PR on its own.
+#
+# A patch's header is everything above its first `diff --git` (or bare `--- a/`) line:
+# free prose, no mbox. refresh.sh carries it across a rebase unchanged.
+
+# Packaging: the desktop launcher gets the network and a display (ebuild-only, not in the fork).
+ai-jail-chromium-launcher-caps.patch
+
+# Zeo's jail (§6.54): whole-sandbox cgroup limits, then the state root.
+ai-jail-resource-limits.patch
+ai-jail-state-root.patch
+
+# Hiding the host (§6.63): --mask-host and its layers. Each needs the one above it.
+ai-jail-mask-host.patch
+ai-jail-host-view-extra.patch
+ai-jail-syscall-view.patch
+ai-jail-minimal-etc.patch
+ai-jail-hostname.patch
+
+# Egress (§6.9, §6.53): ports per allowlisted host, secrets into HTTPS, SSH, scoped substitution.
+ai-jail-host-ports.patch
+ai-jail-secret-https.patch
+ai-jail-ssh-proxy.patch
+ai-jail-secret-scope.patch
+
+# kekkai: hardening (an upstream candidate, so before the rename).
+kekkai-sys-allowlist.patch
+
+# kekkai: the rename, always last.
+kekkai-rename.patch

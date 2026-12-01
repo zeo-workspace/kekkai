@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to kekkai. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+a version is the upstream ai-jail release the series applies to, so `3.7.1` is ai-jail v3.7.1
+plus everything below. Reconstructed on 2026-12-01 from the patch headers and the bentoo
+overlay's history of `sys-apps/ai-jail`, where the series shipped before it had a name.
+
+## [3.7.1] — 2026-12-01
+
+The first release under the kekkai name: the twelve patches `sys-apps/ai-jail-3.7.1-r2`
+shipped, byte for byte, plus two of kekkai's own. Not published yet.
+
+### Added
+
+- **`/sys` allow-list under `--mask-host`** (`kekkai-sys-allowlist.patch`): `/sys` is a
+  read-only tmpfs holding the sandbox's own cgroup, the synthetic CPU tree and
+  `/sys/kernel/mm/transparent_hugepage`, instead of the host's whole sysfs. With GPU
+  passthrough it also holds `/sys/class/drm`, `/sys/bus/pci`, `/sys/dev/char`, the PCI roots
+  and `/proc/driver/nvidia`. `/proc/modules`, `/proc/devices` (kept with the GPU) and
+  `/proc/misc` read empty and `/proc/driver` is hidden.
+- **`--kernel-release <STRING>`** (with `--mask-host`): the release the sandbox reads in
+  `/proc/sys/kernel/osrelease`, `/proc/version` and, under `--syscall-view`, `uname(2)`.
+
+### Changed
+
+- **Renamed to kekkai** (`kekkai-rename.patch`): binary and package `kekkai`, the trusted
+  store `$XDG_CONFIG_HOME/kekkai`, the data directory `~/.local/share/kekkai`, the systemd
+  scope `kekkai-<pid>`, the `kekkai-chromium` launcher. An `ai-jail` store or data directory
+  that exists alone is still used, with a deprecation warning; `KEKKAI_QUIET` is read before
+  `AI_JAIL_QUIET`. The ebuild installs `/usr/bin/ai-jail` as a symlink for one release.
+
+### Carried from `sys-apps/ai-jail` (the overlay's revisions, oldest first)
+
+- 2026-09-07 — the desktop launcher grants the network and a display
+  (`ai-jail-chromium-launcher-caps.patch`).
+- 2026-11-21, 3.5.0-r1 — whole-sandbox `--memory`, `--max-tasks`, `--cpu-quota` in a
+  systemd user scope, with the exit report (`ai-jail-resource-limits.patch`); `--state-root`
+  for the sandbox's `$HOME`, `/tmp` and Claude config (`ai-jail-state-root.patch`).
+- 2026-11-22, 3.5.0-r2 — `--mask-host`: synthetic CPU, memory, load and uptime sized to the
+  limits, only the sandbox's own cgroup, no DMI, a kept machine id (`ai-jail-mask-host.patch`).
+- 2026-11-23, 3.5.0-r3 — its identity layer (kernel strings, os-release, swap, disks,
+  crypttab, NUMA, modules, boot id, a time namespace) and `--overlay-system`
+  (`ai-jail-host-view-extra.patch`).
+- 2026-11-23, 3.5.0-r4 — `--syscall-view`: `uname(2)` and `sysinfo(2)` answered through a
+  seccomp user-notify filter (`ai-jail-syscall-view.patch`).
+- 2026-11-24, 3.5.0-r5 — `--minimal-etc`: `/etc` as a tmpfs holding a run-time allowlist
+  (`ai-jail-minimal-etc.patch`).
+- 2026-11-24, 3.5.0-r6 — `--hostname`, and the sandbox's own `/etc/hostname`
+  (`ai-jail-hostname.patch`).
+- 2026-11-24, 3.7.0 — the stack rebased onto upstream v3.7.0; `--cpus` and `--rlimit` became
+  upstream's (#253, #254).
+- 2026-11-27, 3.7.1-r1 — explicit ports in `--allow-host` (`ai-jail-host-ports.patch`);
+  `--secret` injected into HTTPS through a per-launch, name-constrained CA
+  (`ai-jail-secret-https.patch`).
+- 2026-11-27, 3.7.1-r2 — SSH through filtered egress for an allowlisted `HOST:22`
+  (`ai-jail-ssh-proxy.patch`); scoped secret substitution after the Zeo 0.31.0 security
+  review (`ai-jail-secret-scope.patch`).
+
+[3.7.1]: https://github.com/akitaonrails/ai-jail/releases/tag/v3.7.1

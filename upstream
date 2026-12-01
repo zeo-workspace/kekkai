@@ -1,0 +1,12 @@
+# The upstream release the series in patches/kekkai-<version>/ applies to.
+# Read by scripts/lib.sh; key=value, one per line. Never hardcode these elsewhere.
+#
+# tag     -- the upstream git tag (annotated; `tag_sha` is the tag object, `commit` what it points at)
+# archive -- the GitHub tag tarball Portage already fetched, under DISTDIR; its root is <name>-<version>/
+repo=https://github.com/akitaonrails/ai-jail
+name=ai-jail
+version=3.7.1
+tag=v3.7.1
+tag_sha=0c750513fcc816ff1802214d988fd0ef81ccb6ac
+commit=83339b7ad6770a48097059f582ba097ceeeff4ea
+archive=ai-jail-3.7.1.tar.gz
