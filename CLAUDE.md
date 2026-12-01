@@ -13,7 +13,7 @@ How kekkai connects to Zeo and the rest of the chain is written in the hub's `CL
 | `scripts/lib.sh` | shared resolution; modelled on `../zed-patches/scripts/lib.sh`, not shared with it (Zed pins a commit through an ebuild, kekkai a tag through `upstream`) |
 | `packaging/gentoo/sys-apps/kekkai/` | the ebuild + metadata. No `files/`: `stage-ebuild.sh` assembles one from the series |
 | `work/` | prepared trees, gitignored and disposable |
-| `docs/` | copies of `../ai-jail/{PR,ISSUE,GATE,HANDOFF}-*.md`; the originals stay there |
+| `docs/`, `PROGRESS.md` | workspace-internal records (upstream PR/issue drafts, gates, handoffs, the hub diff), gitignored: kept on disk, never published |
 
 ## Rules
 

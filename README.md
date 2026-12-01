@@ -10,9 +10,7 @@ This repository holds no fork of the source. It holds:
 - `patches/kekkai-<version>/` -- the series: a `series` file naming the apply order, and
   one patch per feature, each with its reasoning in the prose above its first diff;
 - `scripts/` -- the tooling that proves and maintains the series;
-- `packaging/gentoo/` -- the `sys-apps/kekkai` ebuild that ships it;
-- `docs/` -- upstream PR and issue drafts, gate records and handoffs (copied from the
-  workspace's `ai-jail/` directory, where the originals stay).
+- `packaging/gentoo/` -- the `sys-apps/kekkai` ebuild that ships it.
 
 ## The series (3.7.1)
 

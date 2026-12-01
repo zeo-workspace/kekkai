@@ -3,3 +3,6 @@ work/
 target/
 # Never committed in any project of this chain.
 .epico/
+# Workspace-internal records (handoffs, gates, PR/issue drafts, hub diff): kept on disk, never published.
+docs/
+PROGRESS.md
