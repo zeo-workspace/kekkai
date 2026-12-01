@@ -8,8 +8,12 @@
 #
 #   - standalone, on the upstream tag, when the patch applies to pristine upstream alone --
 #     that branch is a PR as it stands;
-#   - stacked, on the previous patch's branch, when it only applies on top of it -- the PR
-#     has to wait for (or carry) its parent. The report names the parent.
+#   - stacked, on the nearest earlier patch's branch it applies to, walking back from the
+#     previous one -- the PR has to wait for (or carry) its parent. The report names the
+#     parent. Walking back lets a standalone patch sit between two stacked ones (a fix that
+#     touches nothing the stack does) without breaking the chain: the next patch skips it.
+#     Only the text is checked here, as everywhere in this script; prepare-tree.sh and the
+#     build prove the series in its real order.
 #
 # Each branch is one commit whose message is the patch's header. Branches are created or
 # moved (with --force) locally only; nothing is pushed, and no existing branch outside the
@@ -59,29 +63,36 @@ main() {
 	git -C "${KK_FORK}" worktree add -q --detach "${wt}" "${KK_COMMIT}"
 	# shellcheck disable=SC2064  # the path is fixed at trap time, deliberately
 	trap "git -C '${KK_FORK}' worktree remove --force '${wt}' 2>/dev/null || rm -rf '${wt}'" EXIT
-	git -C "${wt}" config user.name "kekkai"
-	git -C "${wt}" config user.email "kekkai@localhost"
+	# The commits' identity is passed per command: `git config` in a linked worktree writes
+	# the shared .git/config, which left the fork clone committing and tagging as kekkai.
+	local -a ident=(-c user.name=kekkai -c user.email=kekkai@localhost)
 
-	local p branch parent="" parent_commit="" mode commit msg built=0
+	# Every branch built so far, in series order, with its commit: the candidates a stacked
+	# patch is tried on, newest first.
+	local -a done_branches=() done_commits=()
+	local p branch parent="" mode commit msg built=0 i
 	msg="$(mktemp)"
 	for p in "${patches[@]}"; do
 		branch="${prefix}${p%.patch}"
 		mode=""
-		for base in standalone stacked; do
-			if [[ "${base}" == "standalone" ]]; then
-				git -C "${wt}" checkout -q --force --detach "${KK_COMMIT}"
-			else
-				[[ -n "${parent_commit}" ]] || break
-				git -C "${wt}" checkout -q --force --detach "${parent_commit}"
-			fi
-			git -C "${wt}" clean -qfdx
-			if kk_apply "${wt}" "${KK_SERIES_DIR}/${p}" -s >/dev/null 2>&1; then
-				mode="${base}"
-				break
-			fi
-		done
+		parent=""
+		git -C "${wt}" checkout -q --force --detach "${KK_COMMIT}"
+		git -C "${wt}" clean -qfdx
+		if kk_apply "${wt}" "${KK_SERIES_DIR}/${p}" -s >/dev/null 2>&1; then
+			mode="standalone"
+		else
+			for ((i = ${#done_commits[@]} - 1; i >= 0; i--)); do
+				git -C "${wt}" checkout -q --force --detach "${done_commits[i]}"
+				git -C "${wt}" clean -qfdx
+				if kk_apply "${wt}" "${KK_SERIES_DIR}/${p}" -s >/dev/null 2>&1; then
+					mode="stacked"
+					parent="${done_branches[i]}"
+					break
+				fi
+			done
+		fi
 		if [[ -z "${mode}" ]]; then
-			printf 'FAIL  %s: applies neither to %s nor on %s\n' "${p}" "${KK_TAG}" "${parent:-nothing}" >&2
+			printf 'FAIL  %s: applies neither to %s nor on any earlier patch branch\n' "${p}" "${KK_TAG}" >&2
 			exit 1
 		fi
 		{
@@ -89,7 +100,7 @@ main() {
 			kk_header "${KK_SERIES_DIR}/${p}"
 		} >"${msg}"
 		git -C "${wt}" add -A -f
-		git -C "${wt}" commit -q -F "${msg}"
+		git -C "${wt}" "${ident[@]}" commit -q -F "${msg}"
 		commit="$(git -C "${wt}" rev-parse HEAD)"
 		if [[ "${mode}" == "standalone" ]]; then
 			printf '%-11s %-44s on %s\n' "standalone" "${branch}" "${KK_TAG}"
@@ -102,8 +113,8 @@ main() {
 			fi
 			git -C "${KK_FORK}" branch -f "${branch}" "${commit}"
 		fi
-		parent="${branch}"
-		parent_commit="${commit}"
+		done_branches+=("${branch}")
+		done_commits+=("${commit}")
 		built=$((built + 1))
 	done
 	rm -f "${msg}"

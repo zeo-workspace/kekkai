@@ -125,6 +125,23 @@ check "patch-branches: writes branches under the prefix" bash "${HERE}/patch-bra
 check "patch-branches: the standalone patch is a branch on the tag" \
 	test "$(git -C "${FAKE_UPSTREAM}" rev-parse 't/fake-b~1')" = "${V10}"
 
+# A patch that needs fake-two, after the standalone fake-b: the stack walks back past it.
+cat >"${S}/fake-three.patch" <<'EOF'
+--- a/a.txt
++++ b/a.txt
+@@ -1,3 +1,3 @@
+ one
+-TWO
++2
+ three
+EOF
+cp "${S}/series" "${SCRATCH}/series.saved"
+printf 'fake-three.patch\n' >>"${S}/series"
+check "patch-branches: a stacked patch skips a standalone one in between" \
+	grep -qE '^stacked +u/fake-three +on u/fake-two$' <(bash "${HERE}/patch-branches.sh" --dry-run --prefix u/)
+mv "${SCRATCH}/series.saved" "${S}/series"
+rm "${S}/fake-three.patch"
+
 check "refresh: carries the series onto v1.1" \
 	bash "${HERE}/refresh.sh" --from 1.0 --to 1.1 --tag v1.1
 check "refresh: the header survives byte for byte" \

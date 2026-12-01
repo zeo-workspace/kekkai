@@ -32,9 +32,17 @@ main() {
 		die 2 "${dest} is the overlay editing checkout (autoupdated and pushed) -- stage into a scratch directory"
 	fi
 
+	# One ebuild per version, revision or not (kekkai-3.7.1.ebuild, kekkai-3.7.1-r1.ebuild):
+	# a revision bump renames the file, so two at once is a leftover, not a choice to guess.
 	local src="${KK_REPO}/packaging/gentoo/sys-apps/kekkai"
-	local ebuild="${src}/kekkai-${KK_VERSION}.ebuild"
-	[[ -f "${ebuild}" ]] || die 2 "no ebuild: ${ebuild}"
+	local -a found=()
+	local candidate
+	for candidate in "${src}/kekkai-${KK_VERSION}.ebuild" "${src}/kekkai-${KK_VERSION}"-r[0-9]*.ebuild; do
+		[[ -f "${candidate}" ]] && found+=("${candidate}")
+	done
+	((${#found[@]} > 0)) || die 2 "no ebuild for ${KK_VERSION} in ${src}"
+	((${#found[@]} == 1)) || die 2 "more than one ebuild for ${KK_VERSION} in ${src}: ${found[*]##*/}"
+	local ebuild="${found[0]}"
 
 	if [[ ! -e "${dest}/profiles/repo_name" ]]; then
 		mkdir -p "${dest}/profiles" "${dest}/metadata"
@@ -51,7 +59,7 @@ main() {
 		cp "${KK_SERIES_DIR}/${p}" "${pkg}/files/"
 	done < <(kk_read_series "${KK_SERIES}")
 	printf 'staged %s\n\n' "${pkg}"
-	"$(dirname "${BASH_SOURCE[0]}")/check-sync.sh" "${pkg}/kekkai-${KK_VERSION}.ebuild" --version "${KK_VERSION}"
+	"$(dirname "${BASH_SOURCE[0]}")/check-sync.sh" "${pkg}/${ebuild##*/}" --version "${KK_VERSION}"
 }
 
 main "$@"
