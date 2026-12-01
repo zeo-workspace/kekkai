@@ -1,7 +1,9 @@
 # Apply order for kekkai 3.7.1 = upstream ai-jail v3.7.1 (see ../../upstream).
 #
-# The first twelve are the series sys-apps/ai-jail-3.7.1-r2 shipped, byte for byte and in
-# its PATCHES+=() order: check-sync.sh --prefix proves that against the overlay ebuild.
+# The first twelve are the series sys-apps/ai-jail-3.7.1-r2 shipped, in its PATCHES+=()
+# order, byte for byte except ai-jail-secret-https.patch, which gained one test in
+# kekkai-3.7.1-r1 (see its header): check-sync.sh --prefix against that overlay ebuild now
+# reports that one file, and only it.
 # They keep their ai-jail- names because each is written against ai-jail and is a
 # candidate for an upstream PR on its own.
 #
@@ -27,6 +29,9 @@ ai-jail-host-ports.patch
 ai-jail-secret-https.patch
 ai-jail-ssh-proxy.patch
 ai-jail-secret-scope.patch
+
+# Maps: a read-only --map nested directly inside a --rw-map stays read-only.
+ai-jail-nested-ro-maps.patch
 
 # kekkai: hardening (an upstream candidate, so before the rename).
 kekkai-sys-allowlist.patch

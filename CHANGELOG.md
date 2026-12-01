@@ -5,6 +5,28 @@ a version is the upstream ai-jail release the series applies to, so `3.7.1` is a
 plus everything below. Reconstructed on 2026-12-01 from the patch headers and the bentoo
 overlay's history of `sys-apps/ai-jail`, where the series shipped before it had a name.
 
+## [Unreleased]
+
+Packaged as `sys-apps/kekkai-3.7.1-r1`. Not published yet.
+
+### Fixed
+
+- **A read-only `--map` nested directly inside a `--rw-map` stays read-only**
+  (`ai-jail-nested-ro-maps.patch`): `--rw-map S --map S/hooks` no longer drops the
+  writable `S` with "ignoring rw-map that overlaps a read-only map destination"; the child
+  is mounted on top of its parent. The parent is still refused, with a warning naming both
+  paths and the reason, when a read-only map inside it is deeper than one level, missing,
+  missing its mount point, or a symlink. An `--rw-map` at or under a `--map` is still
+  refused, and a project `.ai-jail` still cannot open a writable parent around a trusted
+  read-only map. Carried from the fork's `feat/nested-ro-maps`, re-derived onto 3.7.1.
+
+### Added
+
+- **A trust-store regression test** in `ai-jail-secret-https.patch`: without an extra
+  root, a TLS chain to a root that is not in webpki-roots ends in a 502 and the secret is
+  never sent. Carried from the fork's `chore/webpki-roots`. It makes this patch differ
+  from the copy `sys-apps/ai-jail-3.7.1-r2` shipped.
+
 ## [3.7.1] — 2026-12-01
 
 The first release under the kekkai name: the twelve patches `sys-apps/ai-jail-3.7.1-r2`

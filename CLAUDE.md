@@ -8,7 +8,7 @@ How kekkai connects to Zeo and the rest of the chain is written in the hub's `CL
 | Path | Is |
 |---|---|
 | `upstream` | the pin: upstream tag, tag object, commit, archive name. The one place a version lives |
-| `patches/kekkai-<v>/series` | apply order; comments allowed. The first twelve mirror `sys-apps/ai-jail-3.7.1-r2` byte for byte |
+| `patches/kekkai-<v>/series` | apply order; comments allowed. The first twelve mirror `sys-apps/ai-jail-3.7.1-r2` byte for byte, except `ai-jail-secret-https` (one test added in 3.7.1-r1) |
 | `patches/kekkai-<v>/*.patch` | prose header (the *why*), then a git diff. No mbox: the header is everything above the first `diff --git` or bare `--- a/` + `+++ b/` pair |
 | `scripts/lib.sh` | shared resolution; modelled on `../zed-patches/scripts/lib.sh`, not shared with it (Zed pins a commit through an ebuild, kekkai a tag through `upstream`) |
 | `packaging/gentoo/sys-apps/kekkai/` | the ebuild + metadata. No `files/`: `stage-ebuild.sh` assembles one from the series |

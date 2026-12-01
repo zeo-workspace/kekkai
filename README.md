@@ -28,6 +28,7 @@ This repository holds no fork of the source. It holds:
 | `ai-jail-secret-https` | `--secret` into HTTPS through a per-launch CA |
 | `ai-jail-ssh-proxy` | SSH through filtered egress |
 | `ai-jail-secret-scope` | scoped secret substitution |
+| `ai-jail-nested-ro-maps` | a read-only `--map` directly inside a `--rw-map` stays read-only |
 | `kekkai-sys-allowlist` | `/sys` as an allow-list under `--mask-host`; `--kernel-release` |
 | `kekkai-rename` | the binary, package, store and data directory become `kekkai` |
 
