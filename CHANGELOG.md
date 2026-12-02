@@ -7,7 +7,9 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
-Packaged as `sys-apps/kekkai-3.7.1-r2`. Not published yet. Found by reading a
+## [3.7.1-r2] — 2026-12-02
+
+Packaged as `sys-apps/kekkai-3.7.1-r2`. Found by reading a
 `-r1` jail, run with Zeo's flags, from the inside.
 
 ### Fixed
