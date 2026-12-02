@@ -36,5 +36,11 @@ ai-jail-nested-ro-maps.patch
 # kekkai: hardening (an upstream candidate, so before the rename).
 kekkai-sys-allowlist.patch
 
+# kekkai: what a -r1 jail still showed of the host, read from the inside (Zeo 0.42.0
+# audit), and --claude-dir SRC:DEST. Upstream candidates, so before the rename.
+kekkai-mask-host-leaks.patch
+kekkai-syscall-view-statfs.patch
+kekkai-claude-dir-dest.patch
+
 # kekkai: the rename, always last.
 kekkai-rename.patch

@@ -30,11 +30,14 @@ This repository holds no fork of the source. It holds:
 | `ai-jail-secret-scope` | scoped secret substitution |
 | `ai-jail-nested-ro-maps` | a read-only `--map` directly inside a `--rw-map` stays read-only |
 | `kekkai-sys-allowlist` | `/sys` as an allow-list under `--mask-host`; `--kernel-release` |
+| `kekkai-mask-host-leaks` | `--mask-host` hides the boot line, `/proc`'s buses and machine files, the session's `XDG_*`; `--minimal-etc` gets its own accounts and, with `--overlay-system`, no `/etc` mount names the disk |
+| `kekkai-syscall-view-statfs` | `--syscall-view` answers `statfs(2)`/`fstatfs(2)` (`df`) and the 32-bit/x32 `uname` |
+| `kekkai-claude-dir-dest` | `--claude-dir SRC:DEST`; no empty `DIR/claude` beside a given Claude folder |
 | `kekkai-rename` | the binary, package, store and data directory become `kekkai` |
 
 The `ai-jail-*` patches are written against ai-jail and each is a candidate for an
-upstream PR on its own; `kekkai-sys-allowlist` is too. Only `kekkai-rename` is kekkai's
-alone, which is why it is last.
+upstream PR on its own; the other `kekkai-*` patches above the rename are too.
+Only `kekkai-rename` is kekkai's alone, which is why it is last.
 
 ## Working on it
 

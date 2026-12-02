@@ -7,7 +7,49 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
-Packaged as `sys-apps/kekkai-3.7.1-r1`. Not published yet.
+Packaged as `sys-apps/kekkai-3.7.1-r2`. Not published yet. Found by reading a
+`-r1` jail, run with Zeo's flags, from the inside.
+
+### Fixed
+
+- **`--mask-host` hides the boot line, the buses and the machine files**
+  (`kekkai-mask-host-leaks.patch`): `/proc/cmdline` reads
+  `BOOT_IMAGE=/vmlinuz ro` whether or not the caller masks it;
+  `/proc/{bus,acpi,fs,tty,irq}` are empty (`lspci` lists nothing), as is
+  `/proc/asound` unless audio is on; `config.gz`, `iomem`, `ioports`, `dma`,
+  `consoles`, `mdstat`, `vmstat` and `buddyinfo` read empty; `/proc/softirqs`
+  has one zeroed column per jail CPU instead of one per host CPU.
+- **`--minimal-etc` gets its own accounts, and no `/etc` entry names the host's
+  disk** (same patch): `passwd` and `group` list `root`, the user and `nobody`
+  only (no `wheel`, `kvm`, `docker`, `libvirt`); with `--overlay-system`, each
+  directory entry is a read-only overlay and each file a launch-time copy, so
+  the encrypted volume's mapper name no longer appears once per entry in
+  `/proc/self/mountinfo` and `df`. The binds of host directories (caches, the
+  project, `--rw-map`, the state root, the Claude folder) and the helper's own
+  bind still name it: an overlay with the host directory as its upper layer was
+  measured and rejected (see the patch header).
+- **`--mask-host` narrows the `XDG_*` environment** (same patch): only the base
+  directories and `XDG_RUNTIME_DIR` are inherited, and `XDG_DATA_DIRS` is the
+  default `/usr/local/share:/usr/share`; the seat, session, VT and desktop
+  variables are dropped. `LC_*` stays; `--env` and `--inherit-env` win.
+- **`--syscall-view` answers `statfs(2)` and `fstatfs(2)`**
+  (`kekkai-syscall-view-statfs.patch`): `df` shows at most 256 GiB per
+  filesystem (a tmpfs at half the memory limit) instead of the host's 953 GiB
+  at 87 %, never more free space than the host has; the type is kept and the
+  filesystem id salted per jail. The 32-bit and x32 `uname` calls are trapped
+  too.
+
+### Added
+
+- **`--claude-dir SRC:DEST`** (`kekkai-claude-dir-dest.patch`, Linux): the host
+  folder `SRC` is bound at `DEST`; `CLAUDE_CONFIG_DIR` and the Landlock rule name
+  `DEST`, `--bootstrap` still writes to `SRC`. A plain `--claude-dir PATH` is
+  unchanged. With `--state-root`, a `--claude-dir` no longer leaves an empty
+  `DIR/claude` behind.
+
+## [3.7.1-r1] — 2026-12-01
+
+Packaged as `sys-apps/kekkai-3.7.1-r1`, in the overlay since 2026-12-01.
 
 ### Fixed
 
