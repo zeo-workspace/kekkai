@@ -46,7 +46,7 @@ scripts/verify.sh                 # the series applies to pristine upstream, fuz
 scripts/prepare-tree.sh           # work/kekkai-3.7.1: baseline + one commit per patch
 scripts/check-sync.sh <ebuild>    # an ebuild's PATCHES and files/ match the series
 scripts/refresh.sh --from 3.7.1 --to 3.8.0 --tag v3.8.0   # carry the series to a new release
-scripts/patch-branches.sh --dry-run   # one upstream-PR branch per patch, in ../ai-jail/fork
+scripts/patch-branches.sh --dry-run   # one upstream-PR branch per patch, in ./fork (gitignored clone)
 scripts/stage-ebuild.sh /tmp/ovl  # sys-apps/kekkai in a scratch overlay, then check-sync
 scripts/selftest.sh               # all of the above against a synthetic upstream
 ```

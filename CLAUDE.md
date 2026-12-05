@@ -19,7 +19,7 @@ How kekkai connects to Zeo and the rest of the chain is written in the hub's `CL
 
 - **A patch's header carries its reasoning, and refresh.sh preserves it.** Never put the
   only explanation of a patch on a branch: `work/` is disposable and so are the
-  `kekkai-pr/*` branches `patch-branches.sh` derives in `../ai-jail/fork`.
+  `kekkai-pr/*` branches `patch-branches.sh` derives in `fork/` (a gitignored clone).
 - **The rename patch stays last.** Everything above it is written against ai-jail so it can
   go upstream; a fix to an `ai-jail-*` or `kekkai-sys-allowlist` patch must not depend on
   the rename.

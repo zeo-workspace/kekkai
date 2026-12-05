@@ -6,3 +6,7 @@ target/
 # Workspace-internal records (handoffs, gates, PR/issue drafts, hub diff): kept on disk, never published.
 docs/
 PROGRESS.md
+# The ai-jail fork clone (origin zeo-workspace/ai-jail, upstream akitaonrails/ai-jail), where
+# patch-branches.sh derives the kekkai-pr/* branches; moved here from ../ai-jail/fork on
+# 2026-12-04. A clone of its own, never part of this repository.
+/fork/

@@ -76,7 +76,7 @@ kk_resolve() {
 		die 2 "${KK_PIN} must set name, tag and commit"
 	KK_DISTDIR="${KK_DISTDIR:-${KK_DEFAULT_DISTDIR}}"
 	# The fork clone, used when the archive is not in DISTDIR and by patch-branches.sh.
-	KK_FORK="${KK_FORK:-${KK_REPO}/../ai-jail/fork}"
+	KK_FORK="${KK_FORK:-${KK_REPO}/fork}"
 	KK_WORKROOT="${KK_WORKROOT:-${KK_REPO}/work}"
 	KK_TREE="${KK_WORKROOT}/kekkai-${KK_VERSION}"
 	export KK_REPO KK_VERSION KK_SERIES_DIR KK_SERIES KK_PIN KK_NAME KK_TAG KK_COMMIT

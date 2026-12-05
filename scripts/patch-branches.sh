@@ -4,7 +4,7 @@
 #     patch-branches.sh [<version>] [--prefix <p>] [--dry-run] [--force]
 #
 # For each patch of the series, a branch <prefix><name> (default prefix `kekkai-pr/`,
-# name = the file name without .patch) is built in the fork clone (../ai-jail/fork):
+# name = the file name without .patch) is built in the fork clone (./fork, gitignored):
 #
 #   - standalone, on the upstream tag, when the patch applies to pristine upstream alone --
 #     that branch is a PR as it stands;
