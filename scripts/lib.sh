@@ -5,7 +5,7 @@
 #
 #     source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 #
-# Modelled on zed-patches/scripts/lib.sh, but not shared with it: that library resolves
+# Modelled on zeo-patches/scripts/lib.sh, but not shared with it: that library resolves
 # a Zed snapshot from an ebuild's EGIT_COMMIT and a commit-named archive, while kekkai
 # pins an upstream release tag in a file of its own (../upstream). Parameterising one
 # library for both shapes would have cost more than the ~200 lines it saves.

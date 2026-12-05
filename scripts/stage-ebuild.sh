@@ -7,7 +7,7 @@
 # them in files/. This writes <overlay-dir>/sys-apps/kekkai/{ebuild,metadata.xml,files/}
 # (and a minimal profiles/ + metadata/layout.conf when the directory is new), then runs
 # check-sync.sh against the result. It never writes into an existing overlay's other
-# packages, and it refuses the editing checkout named by ../zed-patches/.zp-overlay: that
+# packages, and it refuses the editing checkout named by ../zeo-patches/.zp-overlay: that
 # one is committed and pushed by an autoupdate within the hour.
 #
 # Exit: 0 staged and in sync · 1 drift · 2 environment problem.
@@ -22,7 +22,7 @@ main() {
 	[[ -n "${dest}" && "${dest}" != -* ]] || die 2 "usage: ${0##*/} <overlay-dir> [<version>]"
 	kk_resolve "${version}"
 
-	local guard="${KK_REPO}/../zed-patches/.zp-overlay" editing=""
+	local guard="${KK_REPO}/../zeo-patches/.zp-overlay" editing=""
 	if [[ -r "${guard}" ]]; then
 		editing="$(grep -v '^[[:space:]]*#' "${guard}" | grep -m1 . || true)"
 	fi
