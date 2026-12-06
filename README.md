@@ -48,6 +48,7 @@ scripts/check-sync.sh <ebuild>    # an ebuild's PATCHES and files/ match the ser
 scripts/refresh.sh --from 3.7.1 --to 3.8.0 --tag v3.8.0   # carry the series to a new release
 scripts/patch-branches.sh --dry-run   # one upstream-PR branch per patch, in ./fork (gitignored clone)
 scripts/stage-ebuild.sh /tmp/ovl  # sys-apps/kekkai in a scratch overlay, then check-sync
+scripts/release-tarball.sh v3.7.1-r2  # the series at a tag as one archive + sha256 (the release asset)
 scripts/selftest.sh               # all of the above against a synthetic upstream
 ```
 

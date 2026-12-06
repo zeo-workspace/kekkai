@@ -7,6 +7,13 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+### Added
+
+- **The series as a release asset** (`scripts/release-tarball.sh <tag>`): one
+  `kekkai-<pvr>-patches.tar.xz` per revision tag, read from the tag and reproducible, with
+  its sha256. A GitHub Release carries it from `v3.7.1-r2` on, so an ebuild can fetch the
+  series instead of keeping 850 kB of patches in its `files/`.
+
 ## [3.7.1-r2] — 2026-12-02
 
 Packaged as `sys-apps/kekkai-3.7.1-r2`. Found by reading a
@@ -74,7 +81,8 @@ Packaged as `sys-apps/kekkai-3.7.1-r1`, in the overlay since 2026-12-01.
 ## [3.7.1] — 2026-12-01
 
 The first release under the kekkai name: the twelve patches `sys-apps/ai-jail-3.7.1-r2`
-shipped, byte for byte, plus two of kekkai's own. Not published yet.
+shipped, byte for byte, plus two of kekkai's own. Packaged as `sys-apps/kekkai-3.7.1`, in the
+overlay since 2026-12-01.
 
 ### Added
 
@@ -122,4 +130,6 @@ shipped, byte for byte, plus two of kekkai's own. Not published yet.
   (`ai-jail-ssh-proxy.patch`); scoped secret substitution after the Zeo 0.31.0 security
   review (`ai-jail-secret-scope.patch`).
 
+[Unreleased]: https://github.com/zeo-workspace/kekkai/compare/v3.7.1-r2...HEAD
+[3.7.1-r2]: https://github.com/zeo-workspace/kekkai/releases/tag/v3.7.1-r2
 [3.7.1]: https://github.com/akitaonrails/ai-jail/releases/tag/v3.7.1
