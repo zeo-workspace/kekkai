@@ -11,8 +11,15 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 - **The series as a release asset** (`scripts/release-tarball.sh <tag>`): one
   `kekkai-<pvr>-patches.tar.xz` per revision tag, read from the tag and reproducible, with
-  its sha256. A GitHub Release carries it from `v3.7.1-r2` on, so an ebuild can fetch the
-  series instead of keeping 850 kB of patches in its `files/`.
+  its sha256. A GitHub Release carries it from `v3.7.1-r2` on.
+
+### Changed
+
+- **The ebuild fetches the series** (`${WORKDIR}/${MY_PATCHES}`, the release asset of the tag
+  `v${PVR}`) instead of keeping 850 kB of patches in the overlay's `files/`. The installed
+  files are the same, so `3.7.1-r2` is not bumped. `check-sync.sh` follows: for such an
+  ebuild it rebuilds the tag's archive and compares it with the series and with the
+  Manifest beside the ebuild; a series edited after its tag is a drift.
 
 ## [3.7.1-r2] — 2026-12-02
 

@@ -120,6 +120,46 @@ check "check-sync: --prefix accepts the head of the series" bash "${HERE}/check-
 printf '\n' >>"${EB}/files/fake-two.patch"
 check_fails "check-sync: a byte of difference in files/ drifts" bash "${HERE}/check-sync.sh" "${EB}/fake-1.0.ebuild" --prefix
 
+# The same series fetched as the release asset of the ebuild's tag: the repository becomes a
+# git repository with a tag v1.0, as the real one has one tag per revision.
+printf 'work/\n' >"${REPO}/.gitignore"
+git -C "${REPO}" init -q -b main
+git -C "${REPO}" config user.name t
+git -C "${REPO}" config user.email t@localhost
+git -C "${REPO}" add -A
+git -C "${REPO}" commit -q -m series
+git -C "${REPO}" tag v1.0
+check "release-tarball: builds the archive of a tag, twice the same" \
+	bash "${HERE}/release-tarball.sh" v1.0 --out "${SCRATCH}/rel"
+check "release-tarball: the archive holds the series under its root" \
+	grep -qx 'kekkai-1.0-patches/series' <(tar -tJf "${SCRATCH}/rel/kekkai-1.0-patches.tar.xz")
+check_fails "release-tarball: a tag that does not exist fails" \
+	bash "${HERE}/release-tarball.sh" v9.9 --out "${SCRATCH}/rel"
+AB="${SCRATCH}/ovl/sys-apps/arch"
+mkdir -p "${AB}"
+# shellcheck disable=SC2016  # an ebuild's literal text
+printf 'PATCHES=( "${WORKDIR}/${MY_PATCHES}"/${PN}-two.patch )\nPATCHES+=( "${WORKDIR}/${MY_PATCHES}"/fake-b.patch )\n' >"${AB}/fake-1.0.ebuild"
+check "check-sync: an ebuild fetching the archive agrees" bash "${HERE}/check-sync.sh" "${AB}/fake-1.0.ebuild"
+printf 'DIST kekkai-1.0-patches.tar.xz %s BLAKE2B %s SHA512 0\n' \
+	"$(stat -c %s "${SCRATCH}/rel/kekkai-1.0-patches.tar.xz")" \
+	"$(b2sum "${SCRATCH}/rel/kekkai-1.0-patches.tar.xz" | cut -d' ' -f1)" >"${AB}/Manifest"
+check "check-sync: a Manifest naming the tag's archive agrees" \
+	grep -q "^ok .*Manifest: the archive's size" <(bash "${HERE}/check-sync.sh" "${AB}/fake-1.0.ebuild")
+printf 'DIST kekkai-1.0-patches.tar.xz 1 BLAKE2B 00 SHA512 0\n' >"${AB}/Manifest"
+check_fails "check-sync: a Manifest naming another archive drifts" bash "${HERE}/check-sync.sh" "${AB}/fake-1.0.ebuild"
+rm "${AB}/Manifest"
+mkdir "${AB}/files"
+cp "${S}/fake-b.patch" "${AB}/files/"
+check_fails "check-sync: a patch left in files/ of an archive ebuild drifts" bash "${HERE}/check-sync.sh" "${AB}/fake-1.0.ebuild"
+rm -r "${AB}/files"
+cp "${S}/fake-b.patch" "${SCRATCH}/fake-b.saved"
+printf '# edited after the tag\n' | cat - "${SCRATCH}/fake-b.saved" >"${S}/fake-b.patch"
+check_fails "check-sync: a series edited after the tag drifts" bash "${HERE}/check-sync.sh" "${AB}/fake-1.0.ebuild"
+mv "${SCRATCH}/fake-b.saved" "${S}/fake-b.patch"
+# shellcheck disable=SC2016  # an ebuild's literal text
+printf 'PATCHES=( "${WORKDIR}/${MY_PATCHES}"/fake-two.patch "${FILESDIR}"/fake-b.patch )\n' >"${AB}/fake-1.0.ebuild"
+check_fails "check-sync: an ebuild mixing both sources is refused" bash "${HERE}/check-sync.sh" "${AB}/fake-1.0.ebuild"
+
 check "patch-branches: --dry-run computes both branches" bash "${HERE}/patch-branches.sh" --dry-run
 check "patch-branches: writes branches under the prefix" bash "${HERE}/patch-branches.sh" --prefix t/
 check "patch-branches: the standalone patch is a branch on the tag" \
