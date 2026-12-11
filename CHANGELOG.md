@@ -27,6 +27,13 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   `CARGO_BIN_EXE_ai-jail` uses in `tests/dry_run.rs`.
 - **`ai-jail-host-ports` dropped**: upstream merged it as `31b67f2` and wired it into preflight
   in `5ee1cbc` (#278), same syntax, so Zeo is unaffected.
+- **`ai-jail-minimal-etc` gains a regression test** (Zeo workspace parity round 27, item 248):
+  `mask_host_view_stays_bound_between_the_sys_masks_and_the_etc_seal` -- the host view's mount
+  group is emitted, after the `/sys` masks and before the `/etc` seal, and under `--mask-host
+  --minimal-etc` the view's `/proc/cpuinfo` is still bound. This patch rewrites the group list;
+  a dropped group would fail nothing else. Bentoo-lab job `20261211-083944-68193d`: fmt and
+  clippy `-D warnings` clean, the 16 `mask_host` tests pass; Red seen with the two groups
+  swapped (job `20261211-084013-e7785a`). Eight later patches regenerated, metadata only.
 - Evidence (bentoo-lab, `~/.config/lab/projects/kekkai-380.toml`, job `20261211-015406-dc1c76`):
   `verify.sh` 18/18; fmt and clippy `-D warnings` clean; 2076 tests passed against upstream
   v3.8.0's 1852, the same two `signals::tests` failing on both (the container), none failing in

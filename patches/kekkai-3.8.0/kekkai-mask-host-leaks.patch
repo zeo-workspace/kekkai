@@ -232,7 +232,7 @@ index c688e25..86311b5 100644
      fn filtered_child_env_drops_credentials_by_default() {
          let env = filtered_child_env(&[], &sample_host_env());
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 3cfade1..4a5132d 100644
+index 9ce7776..92fe413 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -227,6 +227,9 @@ struct MountSet {
@@ -405,7 +405,7 @@ index 3cfade1..4a5132d 100644
          assert!(set.all_mount_args().is_empty());
      }
  
-@@ -10067,6 +10124,47 @@ mod tests {
+@@ -10123,6 +10180,47 @@ mod tests {
          );
      }
  

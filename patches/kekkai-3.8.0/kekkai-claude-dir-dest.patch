@@ -261,7 +261,7 @@ index 9ffe99a..cec76d1 100644
 +    }
  }
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 4a5132d..968fc8f 100644
+index 92fe413..ffa8da5 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -3058,11 +3058,11 @@ fn discover_ssh(
@@ -305,7 +305,7 @@ index 4a5132d..968fc8f 100644
      }
      mounts
  }
-@@ -11084,6 +11086,56 @@ nameserver 8.8.8.8
+@@ -11140,6 +11142,56 @@ nameserver 8.8.8.8
          let _ = std::fs::remove_dir_all(&tmp_root);
      }
  

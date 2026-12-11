@@ -769,10 +769,10 @@ index c2f401a..5d9855f 100644
          .unwrap();
          let records: Vec<serde_json::Value> = content
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 968fc8f..a23f94f 100644
+index ffa8da5..bd6a462 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
-@@ -6893,7 +6893,7 @@ mod tests {
+@@ -6949,7 +6949,7 @@ mod tests {
      }
  
      /// `--browser=soft` must produce a persistent rw bind at the
@@ -781,7 +781,7 @@ index 968fc8f..a23f94f 100644
      /// and the dir must be created on disk so bwrap's bind has
      /// something to point at.
      #[test]
-@@ -6917,7 +6917,7 @@ mod tests {
+@@ -6973,7 +6973,7 @@ mod tests {
              false,
          );
  
@@ -790,7 +790,7 @@ index 968fc8f..a23f94f 100644
          let bind_present = mounts.iter().any(|m| matches!(
              m,
              Mount::Bind { src, dest } if src == &expected && dest == &expected
-@@ -6964,7 +6964,7 @@ mod tests {
+@@ -7020,7 +7020,7 @@ mod tests {
          )
          .unwrap();
  
@@ -799,7 +799,7 @@ index 968fc8f..a23f94f 100644
          assert!(
              output.contains(&state.display().to_string()),
              "dry run should still show the profile bind: {output}"
-@@ -8455,7 +8455,7 @@ mod tests {
+@@ -8511,7 +8511,7 @@ mod tests {
          )
          .unwrap();
  
@@ -808,7 +808,7 @@ index 968fc8f..a23f94f 100644
          assert!(state.is_dir());
          assert!(args.windows(3).any(|w| {
              w[0] == "--bind"
-@@ -11176,7 +11176,7 @@ nameserver 8.8.8.8
+@@ -11232,7 +11232,7 @@ nameserver 8.8.8.8
          std::fs::write(&lock, "").unwrap();
          let _data = EnvVarGuard::set("MISE_DATA_DIR", &data);
          let _xdg = EnvVarGuard::set("XDG_DATA_HOME", root.join("share"));

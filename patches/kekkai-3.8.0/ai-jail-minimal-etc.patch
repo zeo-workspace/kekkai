@@ -9,6 +9,10 @@ target text; the tmpfs is remounted read-only after every other mount.
 never saved; refused without --mask-host. Must follow
 ai-jail-syscall-view.patch.
 
+A test (2026-12-11, parity round 27 of the Zeo workspace) keeps the host view's
+group bound between the /sys masks and the /etc seal: this patch rewrites the
+mount-group list, and a group dropped there fails no build and no other test.
+
 diff --git a/CLAUDE.md b/CLAUDE.md
 index 679439d..7195626 100644
 --- a/CLAUDE.md
@@ -272,7 +276,7 @@ index d09643f..f489211 100644
      }
  
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index ff0015f..18d1613 100644
+index ff0015f..87f55d4 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -74,6 +74,11 @@ enum Mount {
@@ -429,7 +433,7 @@ index ff0015f..18d1613 100644
          // Filled by apply_host_view under --mask-host.
          host_view: Vec::new(),
          unshare_cgroup: false,
-@@ -6059,6 +6119,114 @@ mod tests {
+@@ -6059,6 +6119,170 @@ mod tests {
          assert!(!plain.iter().any(|a| a == "/proc/cpuinfo"));
      }
  
@@ -539,6 +543,62 @@ index ff0015f..18d1613 100644
 +            let id = args.iter().position(|a| a == "/etc/machine-id").unwrap();
 +            assert!(id > tmpfs, "{args:?}");
 +        }
++    }
++
++    #[test]
++    fn mask_host_view_stays_bound_between_the_sys_masks_and_the_etc_seal() {
++        // The host view is a group of its own in ordered_mounts: it must be
++        // emitted, after the /sys masks it sits on and before the /etc seal
++        // that remounts /etc read-only on top of it. A hunk that rewrites
++        // the group list (minimal-etc added etc_seal; v3.8.0 added
++        // git_metadata_protect) could drop it and every masked file would
++        // show the host's again, with no error anywhere.
++        let sentinel = |dest: &str| Mount::RoBind {
++            src: "/nonexistent-src".into(),
++            dest: dest.into(),
++        };
++        let set = MountSet {
++            sys_masks: vec![sentinel("/sentinel/sys-mask")],
++            host_view: vec![sentinel("/sentinel/host-view")],
++            etc_seal: vec![sentinel("/sentinel/etc-seal")],
++            ..MountSet::default()
++        };
++        let args = set.all_mount_args();
++        let at = |dest: &str| {
++            args.iter()
++                .position(|a| a == dest)
++                .unwrap_or_else(|| panic!("{dest} is not bound: {args:?}"))
++        };
++        assert!(at("/sentinel/sys-mask") < at("/sentinel/host-view"));
++        assert!(at("/sentinel/host-view") < at("/sentinel/etc-seal"));
++
++        // End to end: under --mask-host --minimal-etc the view's synthetic
++        // cpuinfo is still bound over /proc.
++        let guard =
++            SandboxGuard::test_with_hosts(PathBuf::from("/tmp/test-hosts"));
++        let config = Config {
++            mask_host: true,
++            minimal_etc: true,
++            ..minimal_test_config()
++        };
++        let sources = MountSources::from_guard(&guard);
++        let view = guard.host_view(&config, false).unwrap();
++        let args = build_dry_run_args_forwarded(
++            &config,
++            &std::env::temp_dir(),
++            &sources,
++            false,
++            None,
++            &crate::sandbox::BridgeSockets::default(),
++            false,
++            Some(view),
++        )
++        .unwrap();
++        let cpuinfo = args
++            .iter()
++            .position(|a| a == "/proc/cpuinfo")
++            .expect("the host view's cpuinfo is bound");
++        assert_eq!(args[cpuinfo - 2], "--ro-bind");
 +    }
 +
      #[test]

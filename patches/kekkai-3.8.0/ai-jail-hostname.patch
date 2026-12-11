@@ -334,7 +334,7 @@ index f489211..4159cc4 100644
      }
  
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 18d1613..e5d71c7 100644
+index 87f55d4..5bf1ab4 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -355,6 +355,7 @@ impl MountSet {
@@ -570,7 +570,7 @@ index 18d1613..e5d71c7 100644
          sys_masks: {
              let mut masks = discover_sys_masks(lockdown);
              if (!display_mounts.is_empty() || !systemd_mounts.is_empty())
-@@ -9495,6 +9560,7 @@ mod tests {
+@@ -9551,6 +9616,7 @@ mod tests {
  
          let args = set.isolation_args(
              Path::new("/home/u/project"),
@@ -578,7 +578,7 @@ index 18d1613..e5d71c7 100644
              false,
              true,
              false,
-@@ -9772,12 +9838,58 @@ mod tests {
+@@ -9828,12 +9894,58 @@ mod tests {
  
      #[test]
      fn prepare_creates_private_hosts_file() {

@@ -156,7 +156,7 @@ index aa9dcce..063a83f 100644
  limits where available. Seccomp denies raw and packet sockets, with one
  narrow exception: `socket(AF_NETLINK, SOCK_RAW, NETLINK_ROUTE)`, which
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index c8f5062..f771e4f 100644
+index 9f46d21..c12b322 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -4627,36 +4627,87 @@ fn mise_wrappers_lock_mount(extra: &[Mount], create: bool) -> Option<Mount> {
@@ -319,7 +319,7 @@ index c8f5062..f771e4f 100644
          if path_exists(&spec.source) {
              mounts.push(Mount::Bind {
                  src: spec.source,
-@@ -6771,8 +6846,8 @@ mod tests {
+@@ -6827,8 +6902,8 @@ mod tests {
      fn extra_mounts_rw_child_overrides_ro_parent() {
          // Inject |_| true so the test is hermetic: it doesn't require
          // /usr or /usr/bin to exist on the host (they won't in the Nix
@@ -330,7 +330,7 @@ index c8f5062..f771e4f 100644
          let ro = vec![PathBuf::from("/usr")];
          let rw = vec![PathBuf::from("/usr/bin")];
          let mounts = extra_mounts_with_check(&rw, &ro, |_| true);
-@@ -6787,33 +6862,98 @@ mod tests {
+@@ -6843,33 +6918,98 @@ mod tests {
      }
  
      #[test]

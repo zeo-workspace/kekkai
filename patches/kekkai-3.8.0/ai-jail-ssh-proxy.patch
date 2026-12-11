@@ -402,7 +402,7 @@ index 774215a..bc31307 100644
      fn e2e_http_absolute_form_non_secret_host_is_405() {
          // Allowlisted but not secret-bound: no termination, today's 405.
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 60a1f31..c8f5062 100644
+index deba59d..9f46d21 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -2271,6 +2271,20 @@ fn proxy_socket_mount_args(
@@ -475,7 +475,7 @@ index 60a1f31..c8f5062 100644
          vars
      } else {
          vec![]
-@@ -6384,6 +6433,39 @@ mod tests {
+@@ -6440,6 +6489,39 @@ mod tests {
          }));
      }
  

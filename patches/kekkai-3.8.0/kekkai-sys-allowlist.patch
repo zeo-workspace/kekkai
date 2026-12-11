@@ -339,7 +339,7 @@ index f7b879c..9ffe99a 100644
      }
  
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index f771e4f..3cfade1 100644
+index c12b322..9ce7776 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -280,9 +280,10 @@ struct MountSet {
