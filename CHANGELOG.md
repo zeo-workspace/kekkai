@@ -12,6 +12,25 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 - **The series as a release asset** (`scripts/release-tarball.sh <tag>`): one
   `kekkai-<pvr>-patches.tar.xz` per revision tag, read from the tag and reproducible, with
   its sha256. A GitHub Release carries it from `v3.7.1-r2` on.
+- **`kekkai-macos-capabilities`**: off Linux, `--help` leaves out the options that build refuses
+  or ignores (`--state-root`, `--memory`, `--max-tasks`, `--cpu-quota`, `--cpus`, the
+  `--mask-host` family, `--hostname`, `--egress-log`, `--publish-port`), so Zeo's `--help`
+  probe stops passing them on macOS. The parser is unchanged. Hub
+  `docs/ZEO-PLATFORMS-PROPOSAL.md` P2.
+
+### Changed (series `patches/kekkai-3.8.0/`, pin not promoted yet)
+
+- **Carried onto ai-jail v3.8.0** with `refresh.sh`, which brings upstream's two macOS fixes
+  (#270, #275). Hand-resolved: one interface-list line in `ai-jail-state-root`, the mount-group
+  count in `ai-jail-mask-host` and `ai-jail-minimal-etc` (upstream added a group, now 32), two
+  README rows of `ai-jail-secret-https`, and `kekkai-rename`'s Cargo files plus two new
+  `CARGO_BIN_EXE_ai-jail` uses in `tests/dry_run.rs`.
+- **`ai-jail-host-ports` dropped**: upstream merged it as `31b67f2` and wired it into preflight
+  in `5ee1cbc` (#278), same syntax, so Zeo is unaffected.
+- Evidence (bentoo-lab, `~/.config/lab/projects/kekkai-380.toml`, job `20261211-015406-dc1c76`):
+  `verify.sh` 18/18; fmt and clippy `-D warnings` clean; 2076 tests passed against upstream
+  v3.8.0's 1852, the same two `signals::tests` failing on both (the container), none failing in
+  kekkai only; Red seen with the `--help` filter disabled. Nothing ran on macOS.
 
 ### Changed
 

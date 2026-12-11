@@ -1,0 +1,8 @@
+# Pin for the series refreshed from 3.7.1 on 2026-12-11; promote to ../../upstream once verified.
+repo=https://github.com/akitaonrails/ai-jail
+name=ai-jail
+version=3.8.0
+tag=v3.8.0
+tag_sha=56910b301d9b18bc817e9f8bc115fbe1d12b3e32
+commit=6781d3190f5524dcb4f30f7f3feda3b9b584fd0b
+archive=ai-jail-3.8.0.tar.gz

@@ -1,0 +1,144 @@
+--help off Linux leaves out the options that build refuses or ignores, so a
+caller that reads --help to learn what the jail supports stops passing them.
+
+Zeo probes `kekkai --help` for its capabilities (Zeo patch 0146): an option
+listed at the option column means "this jail supports it". The help text was
+one constant for every platform, notes like "(Linux)" inside it, so on macOS
+Zeo would find --state-root, --memory, --cpus, --mask-host and the rest, pass
+them, and every jailed turn would fail: macOS refuses --state-root, the four
+limits (--memory, --max-tasks, --cpu-quota, --cpus), the --mask-host family
+(--overlay-system, --syscall-view, --minimal-etc, --kernel-release),
+--egress-log and --publish-port, and ignores --hostname (Seatbelt shares the
+host's name). Hub docs/ZEO-PLATFORMS-PROPOSAL.md M5/P2 (2026-12-11).
+
+help_for(linux) returns HELP unchanged on Linux, and elsewhere drops each
+entry of LINUX_ONLY_HELP_OPTIONS: its option line (four spaces, then the
+option) and the deeper-indented lines under it. The parser is untouched: the
+options are still accepted, and refused or ignored exactly as before, so a
+script that passes one on macOS gets the same message it got. The decision is
+a parameter, so the macOS text is tested on Linux: Linux output equals HELP;
+every listed option has an entry in HELP (a renamed option fails here, not
+silently); off Linux none is listed at the option column -- the column Zeo
+reads -- while --allow-host, --forward-port, --secret and --claude-dir, which
+macOS supports, still are.
+
+Written against ai-jail (no dependency on kekkai-rename), so it can go
+upstream as is.
+
+diff --git a/src/cli.rs b/src/cli.rs
+index d559a40..780cb8c 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -256,6 +256,53 @@ OPTIONS:
+     -V, --version                  Show version
+ ";
+ 
++/// Options a build off Linux refuses or ignores. `--help` leaves them out
++/// there, so a caller that learns what this build supports by reading
++/// `--help` (Zeo does) never passes one: refused, it would fail the launch;
++/// ignored, it would show a control that does nothing. Each is refused
++/// (`--state-root`, the four limits, the `--mask-host` family,
++/// `--egress-log`, `--publish-port`) or ignored (`--hostname`, as Seatbelt
++/// shares the host's name) on macOS. The parser still accepts them all.
++const LINUX_ONLY_HELP_OPTIONS: &[&str] = &[
++    "--state-root",
++    "--memory",
++    "--max-tasks",
++    "--cpu-quota",
++    "--cpus",
++    "--mask-host",
++    "--overlay-system",
++    "--syscall-view",
++    "--minimal-etc",
++    "--kernel-release",
++    "--hostname",
++    "--egress-log",
++    "--publish-port",
++];
++
++/// `--help` for this platform: [`HELP`] on Linux, and without the entries
++/// of [`LINUX_ONLY_HELP_OPTIONS`] elsewhere. An entry is its option line
++/// (four spaces, then the option) and the deeper-indented lines under it.
++fn help_for(linux: bool) -> std::borrow::Cow<'static, str> {
++    if linux {
++        return std::borrow::Cow::Borrowed(HELP);
++    }
++    let mut out = String::with_capacity(HELP.len());
++    let mut skipping = false;
++    for line in HELP.split_inclusive('\n') {
++        if let Some(entry) = line.strip_prefix("    -") {
++            let option =
++                format!("-{}", entry.split_whitespace().next().unwrap_or(""));
++            skipping = LINUX_ONLY_HELP_OPTIONS.contains(&option.as_str());
++        } else if !line.starts_with("     ") {
++            skipping = false;
++        }
++        if !skipping {
++            out.push_str(line);
++        }
++    }
++    std::borrow::Cow::Owned(out)
++}
++
+ #[derive(Debug, Default)]
+ pub struct CliArgs {
+     pub command: Vec<String>,
+@@ -1045,7 +1092,7 @@ pub fn parse_from(mut parser: lexopt::Parser) -> Result<CliArgs, String> {
+             Long("bootstrap") => args.bootstrap = true,
+             Short('v') | Long("verbose") => args.verbose = true,
+             Short('h') | Long("help") => {
+-                print!("{HELP}");
++                print!("{}", help_for(cfg!(target_os = "linux")));
+                 std::process::exit(0);
+             }
+             Short('V') | Long("version") => {
+@@ -4182,3 +4229,49 @@ mod interface_profile_tests {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod platform_help_tests {
++    use super::{HELP, LINUX_ONLY_HELP_OPTIONS, help_for};
++
++    /// The option's own entry line, as a caller probing `--help` finds it.
++    fn lists(help: &str, option: &str) -> bool {
++        help.lines().any(|line| {
++            line.strip_prefix("    ")
++                .and_then(|rest| rest.strip_prefix(option))
++                .is_some_and(|after| {
++                    after.is_empty() || after.starts_with([' ', '='])
++                })
++        })
++    }
++
++    #[test]
++    fn linux_help_is_the_full_text() {
++        assert_eq!(help_for(true), HELP);
++    }
++
++    #[test]
++    fn every_hidden_option_has_an_entry_to_hide() {
++        for option in LINUX_ONLY_HELP_OPTIONS {
++            assert!(lists(HELP, option), "{option} is not in HELP");
++        }
++    }
++
++    #[test]
++    fn off_linux_the_refused_and_ignored_options_are_gone() {
++        let help = help_for(false);
++        for option in LINUX_ONLY_HELP_OPTIONS {
++            assert!(!lists(&help, option), "{option} still listed");
++        }
++        for option in
++            ["--allow-host", "--forward-port", "--secret", "--claude-dir"]
++        {
++            assert!(lists(&help, option), "{option} was dropped");
++        }
++        assert!(
++            !help.contains("Keep the sandbox's $HOME, /tmp and Claude"),
++            "a hidden entry's continuation lines stayed"
++        );
++        assert!(help.lines().count() < HELP.lines().count());
++    }
++}

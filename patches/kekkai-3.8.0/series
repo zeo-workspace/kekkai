@@ -1,0 +1,50 @@
+# Apply order for kekkai 3.8.0 = upstream ai-jail v3.8.0 (see ../../upstream).
+#
+# The first twelve are the series sys-apps/ai-jail-3.7.1-r2 shipped, in its PATCHES+=()
+# order, byte for byte except ai-jail-secret-https.patch, which gained one test in
+# kekkai-3.7.1-r1 (see its header): check-sync.sh --prefix against that overlay ebuild now
+# reports that one file, and only it.
+# They keep their ai-jail- names because each is written against ai-jail and is a
+# candidate for an upstream PR on its own.
+#
+# A patch's header is everything above its first `diff --git` (or bare `--- a/`) line:
+# free prose, no mbox. refresh.sh carries it across a rebase unchanged.
+
+# Packaging: the desktop launcher gets the network and a display (ebuild-only, not in the fork).
+ai-jail-chromium-launcher-caps.patch
+
+# Zeo's jail (§6.54): whole-sandbox cgroup limits, then the state root.
+ai-jail-resource-limits.patch
+ai-jail-state-root.patch
+
+# Hiding the host (§6.63): --mask-host and its layers. Each needs the one above it.
+ai-jail-mask-host.patch
+ai-jail-host-view-extra.patch
+ai-jail-syscall-view.patch
+ai-jail-minimal-etc.patch
+ai-jail-hostname.patch
+
+# Egress (§6.9, §6.53): ports per allowlisted host, secrets into HTTPS, SSH, scoped substitution.
+# ai-jail-host-ports.patch: dropped at 3.8.0 -- upstream merged it as 31b67f2 and wired it
+# into preflight in 5ee1cbc (#278); same syntax, so Zeo is unaffected.
+ai-jail-secret-https.patch
+ai-jail-ssh-proxy.patch
+ai-jail-secret-scope.patch
+
+# Maps: a read-only --map nested directly inside a --rw-map stays read-only.
+ai-jail-nested-ro-maps.patch
+
+# kekkai: hardening (an upstream candidate, so before the rename).
+kekkai-sys-allowlist.patch
+
+# kekkai: what a -r1 jail still showed of the host, read from the inside (Zeo 0.42.0
+# audit), and --claude-dir SRC:DEST. Upstream candidates, so before the rename.
+kekkai-mask-host-leaks.patch
+kekkai-syscall-view-statfs.patch
+kekkai-claude-dir-dest.patch
+# macOS (hub docs/ZEO-PLATFORMS-PROPOSAL.md P2): --help off Linux omits the options that build
+# refuses or ignores, so Zeo's --help probe stops passing them.
+kekkai-macos-capabilities.patch
+
+# kekkai: the rename, always last.
+kekkai-rename.patch
