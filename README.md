@@ -12,7 +12,7 @@ This repository holds no fork of the source. It holds:
 - `scripts/` -- the tooling that proves and maintains the series;
 - `packaging/gentoo/` -- the `sys-apps/kekkai` ebuild that ships it. It fetches the series as the release asset of its revision's tag, so the overlay keeps no patch.
 
-## The series (3.7.1)
+## The series (3.9.0)
 
 | Patch | What it adds |
 |---|---|
@@ -24,7 +24,6 @@ This repository holds no fork of the source. It holds:
 | `ai-jail-syscall-view` | `--syscall-view`: `uname(2)`/`sysinfo(2)` answered by the jail |
 | `ai-jail-minimal-etc` | `--minimal-etc`: an allowlisted `/etc` |
 | `ai-jail-hostname` | `--hostname` |
-| `ai-jail-host-ports` | explicit ports in `--allow-host` |
 | `ai-jail-secret-https` | `--secret` into HTTPS through a per-launch CA |
 | `ai-jail-ssh-proxy` | SSH through filtered egress |
 | `ai-jail-secret-scope` | scoped secret substitution |
@@ -33,6 +32,7 @@ This repository holds no fork of the source. It holds:
 | `kekkai-mask-host-leaks` | `--mask-host` hides the boot line, `/proc`'s buses and machine files, the session's `XDG_*`; `--minimal-etc` gets its own accounts and, with `--overlay-system`, no `/etc` mount names the disk |
 | `kekkai-syscall-view-statfs` | `--syscall-view` answers `statfs(2)`/`fstatfs(2)` (`df`) and the 32-bit/x32 `uname` |
 | `kekkai-claude-dir-dest` | `--claude-dir SRC:DEST`; no empty `DIR/claude` beside a given Claude folder |
+| `kekkai-macos-capabilities` | off Linux, `--help` omits the options that build refuses |
 | `kekkai-rename` | the binary, package, store and data directory become `kekkai` |
 
 The `ai-jail-*` patches are written against ai-jail and each is a candidate for an
@@ -43,7 +43,7 @@ Only `kekkai-rename` is kekkai's alone, which is why it is last.
 
 ```bash
 scripts/verify.sh                 # the series applies to pristine upstream, fuzz 0
-scripts/prepare-tree.sh           # work/kekkai-3.7.1: baseline + one commit per patch
+scripts/prepare-tree.sh           # work/kekkai-3.9.0: baseline + one commit per patch
 scripts/check-sync.sh <ebuild>    # an ebuild's PATCHES and what it ships (files/, or the tag's archive) match the series
 scripts/refresh.sh --from 3.7.1 --to 3.8.0 --tag v3.8.0   # carry the series to a new release
 scripts/patch-branches.sh --dry-run   # one upstream-PR branch per patch, in ./fork (gitignored clone)
@@ -53,7 +53,7 @@ scripts/selftest.sh               # all of the above against a synthetic upstrea
 ```
 
 To change a patch: `prepare-tree.sh`, edit and test in `work/kekkai-<version>/` (on the
-lab: `~/.config/lab/projects/kekkai-371.toml`), commit there, then regenerate that patch
+lab: `~/.config/lab/projects/kekkai-390.toml`), commit there, then regenerate that patch
 from its commit, keeping the header (`git diff <parent> <commit> --no-renames`).
 
 ## Compatibility with ai-jail

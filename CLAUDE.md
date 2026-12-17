@@ -26,8 +26,8 @@ How kekkai connects to Zeo and the rest of the chain is written in the hub's `CL
 - **`kekkai` also names an encrypted volume on this machine** (a Zeo patch header mentions
   it). Grep for `kekkai-rename`, `sys-apps/kekkai` or `compat::NAME`, never a bare `kekkai`,
   when the answer matters.
-- **Heavy work runs on bentoo-lab**: `~/.config/lab/projects/kekkai-371.toml` points at
-  `work/kekkai-3.7.1` (tasks `check`, `test`). The lab container fails some HOME-dependent
+- **Heavy work runs on bentoo-lab**: `~/.config/lab/projects/kekkai-390.toml` points at
+  `work/kekkai-3.9.0` (tasks `check`, `test`). The lab container fails some HOME-dependent
   tests on any tree whose parent is `/` (a tree synced to `/work`): compare failure *lists*
   against a baseline built the same way (both as worktrees under `/work/target`), never
   absolute counts.

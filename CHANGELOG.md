@@ -18,7 +18,47 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   probe stops passing them on macOS. The parser is unchanged. Hub
   `docs/ZEO-PLATFORMS-PROPOSAL.md` P2.
 
-### Changed (series `patches/kekkai-3.8.0/`, pin not promoted yet)
+### Changed (series `patches/kekkai-3.9.0/`, the pin `upstream` promoted to v3.9.0)
+
+- **Carried onto ai-jail v3.9.0** (`4533e29`), skipping a 3.8.0 release (Zeo workspace parity
+  round 28, item 286). **Security:** v3.9.0's lock moves serde_json from 1.0.149 to 1.0.157,
+  which fixes RUSTSEC-2026-0650 (stack overflow on an untrusted `Value`), reachable in the
+  installed 3.7.1-r2 through `--bootstrap` reading the agent-writable Claude folder on the
+  host (a denial of service of the next launch), plus RUSTSEC-2026-0649 and -0659 (not
+  reachable). webpki-roots moves to 1. Also brings upstream's Stow-linked global config,
+  WSL2 GPU, `--env-from-file` precedence and `--no-browser` egress.
+- Carried by cherry-picking the 3.8.0 series onto the new baseline (three-way merge) instead of
+  `refresh.sh`'s `patch -f`, which failed 25 hunks in 10 patches. Hand-resolved: two
+  interface-list lines (`ai-jail-resource-limits`, `ai-jail-mask-host`); the `RoOverlay` arm of
+  `host_exposures` in `ai-jail-host-view-extra`, which now says `false` (read-only) in
+  upstream's new `(source, dest, writable)` shape; `ai-jail-secret-https`'s Cargo hunk beside
+  `webpki-roots = "1"`, and its lock entries pointed at v3.9.0's syn (the old references made
+  `--locked` fail); `kekkai-rename`'s Cargo files. `ordered_mounts` stays at 32 groups, with its
+  regression test. Headers carry a "Rebased onto ai-jail v3.9.0" paragraph where a hunk's
+  meaning changed.
+- **`kekkai-rename`**: the messages that tell the user which command to run say kekkai (the
+  project-directory refusals Zeo surfaces, the PTY's `fg` hint, the nested-Seatbelt error);
+  two new upstream tests read the kekkai store; and a test (item 289) that a Stow-linked
+  global config is masked and refused as a map source whichever store is in use -- kekkai's,
+  the legacy `ai-jail` one, or kekkai's when both exist.
+- **`kekkai-claude-dir-dest`** (item 287): tests that `--claude-dir SRC:DEST` from the command
+  line splits into SRC and DEST through the merge, and that `--bootstrap` writes under SRC.
+  The header says what to change when upstream `091df11` (master) reaches a tag.
+- `patches/kekkai-3.7.1/upstream` keeps the 3.7.1 pin, so that series and the published
+  `3.7.1-r2` ebuild still resolve; `packaging/gentoo/sys-apps/kekkai/kekkai-3.9.0.ebuild` is
+  the draft (CRATES from the new lock; `ai-jail-host-ports` out, `kekkai-macos-capabilities`
+  in). No tag, release asset or overlay change yet.
+- Evidence (bentoo-lab, `~/.config/lab/projects/kekkai-390.toml`, job
+  `20261217-020156-615d87`): `verify.sh` 18/18 at fuzz 0; fmt and clippy `-D warnings`
+  clean; 2105 tests passed against upstream v3.9.0's 1877, the same two `signals::tests`
+  failing on both (the container), none failing in kekkai only; Red seen for items 287 and
+  289 with the code mutated. Dry run of `kekkai --mask-host --minimal-etc -- true` binds the
+  host view (`--ro-bind …/cpuinfo /proc/cpuinfo`, 40 binds over `/proc` and `/sys`); a real
+  launch cannot run in the lab container (`bwrap: Can't mount proc`). `osv-scanner
+  --lockfile` and `cargo audit` (database fetched 2026-12-16): no findings. Nothing ran on
+  macOS or on this desktop.
+
+### Changed (series `patches/kekkai-3.8.0/`, superseded by 3.9.0 before release)
 
 - **Carried onto ai-jail v3.8.0** with `refresh.sh`, which brings upstream's two macOS fixes
   (#270, #275). Hand-resolved: one interface-list line in `ai-jail-state-root`, the mount-group
