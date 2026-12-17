@@ -7,6 +7,11 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+## [3.9.0] — 2026-12-17
+
+Packaged as `sys-apps/kekkai-3.9.0`. The ebuild fetches the series as the release asset
+`kekkai-3.9.0-patches.tar.xz` of the tag `v3.9.0`.
+
 ### Added
 
 - **The series as a release asset** (`scripts/release-tarball.sh <tag>`): one
@@ -46,8 +51,8 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   The header says what to change when upstream `091df11` (master) reaches a tag.
 - `patches/kekkai-3.7.1/upstream` keeps the 3.7.1 pin, so that series and the published
   `3.7.1-r2` ebuild still resolve; `packaging/gentoo/sys-apps/kekkai/kekkai-3.9.0.ebuild` is
-  the draft (CRATES from the new lock; `ai-jail-host-ports` out, `kekkai-macos-capabilities`
-  in). No tag, release asset or overlay change yet.
+  the ebuild (CRATES from the new lock; `ai-jail-host-ports` out, `kekkai-macos-capabilities`
+  in).
 - Evidence (bentoo-lab, `~/.config/lab/projects/kekkai-390.toml`, job
   `20261217-020156-615d87`): `verify.sh` 18/18 at fuzz 0; fmt and clippy `-D warnings`
   clean; 2105 tests passed against upstream v3.9.0's 1877, the same two `signals::tests`
@@ -57,6 +62,14 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   launch cannot run in the lab container (`bwrap: Can't mount proc`). `osv-scanner
   --lockfile` and `cargo audit` (database fetched 2026-12-16): no findings. Nothing ran on
   macOS or on this desktop.
+- Evidence, re-run on this desktop for the release (2026-12-17, a scratch clone of `ec665df`):
+  `verify.sh` 18/18, `selftest.sh` 30/30, shellcheck and shfmt clean; fmt and clippy
+  `-D warnings` clean; `cargo build --release --locked` ok; `cargo test` 2085 passed against
+  upstream v3.9.0's 1857, with the same 22 failures in both (the run sat inside an agent
+  sandbox: no user namespaces for `tests/sandbox_escape.rs`, plus `signals::tests` and one
+  `forge_auth` credential test), none failing in kekkai only. `osv-scanner --lockfile` and
+  `cargo audit`: no findings. `release-tarball.sh v3.9.0`: 19 entries, built
+  twice with the same bytes.
 
 ### Changed (series `patches/kekkai-3.8.0/`, superseded by 3.9.0 before release)
 
@@ -203,6 +216,7 @@ overlay since 2026-12-01.
   (`ai-jail-ssh-proxy.patch`); scoped secret substitution after the Zeo 0.31.0 security
   review (`ai-jail-secret-scope.patch`).
 
-[Unreleased]: https://github.com/zeo-workspace/kekkai/compare/v3.7.1-r2...HEAD
+[Unreleased]: https://github.com/zeo-workspace/kekkai/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/zeo-workspace/kekkai/releases/tag/v3.9.0
 [3.7.1-r2]: https://github.com/zeo-workspace/kekkai/releases/tag/v3.7.1-r2
 [3.7.1]: https://github.com/akitaonrails/ai-jail/releases/tag/v3.7.1
