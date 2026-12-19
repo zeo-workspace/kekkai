@@ -21,6 +21,18 @@ Rebased onto ai-jail v3.10.0: upstream now documents --macos-host-ipc's and
 docs/TUI_DESIGN.md, beside this patch's lines. Both sides kept; the list of
 undocumented names in cli.rs drops what either side documents.
 
+The scope has a --description, its own unit name (2026-12-19). Without one
+systemd describes a scope by its whole command line and writes that to the
+user journal, so a literal `--env NAME=VALUE`, a prompt or any other argument
+of the jailed command stayed on disk for as long as the journal is kept.
+tests/resource_limits.rs reads the scope's Description from inside the run.
+
+`--run-summary` gains `limits` and `cgroup`, the same objects the audit record
+has (2026-12-19): before, a run killed at --memory was explained on stderr
+only, and the summary a wrapper reads said `limit: null, resources: null`.
+Additive, null without limits, so `schema_version` stays 1; the schema in
+docs/run-summary.schema.json has both.
+
 diff --git a/CLAUDE.md b/CLAUDE.md
 index 519017f..679439d 100644
 --- a/CLAUDE.md
@@ -160,7 +172,7 @@ index 9911dde..682bb4e 100644
  ## Plain-terminal fallback
  
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index a7a1376..945a92c 100644
+index a7a1376..8746fe2 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
 @@ -638,6 +638,17 @@ for <launch dir> is ignored`. Restrictions saved only in that per-directory
@@ -199,6 +211,58 @@ index a7a1376..945a92c 100644
  The final `Complete effective access` review lists each explicit limit as
  `rlimit NAME=SOFT/HARD (SOURCE)` and the CPU set as `cpus=LIST`. `--dry-run`
  prints every effective limit, defaults included. The README section
+@@ -736,6 +758,12 @@ the proxy finished counting within the grace period. Other network modes
+ report `egress: null`. If you also specify `--egress-log`, both outputs share
+ a run ID.
+ 
++With `--memory`, `--max-tasks` or `--cpu-quota`, `limits` repeats what was asked
++and `cgroup` holds the kernel's counters for the whole sandbox: the memory peak,
++the processes killed at the memory limit and the forks refused at the task limit.
++An out-of-memory kill can also end the in-jail supervisor; `resources` is then
++`null`, and `cgroup.oom_kills` is what names the cause.
++
+ `--run-summary` is a one-run flag. It grants no access and onboarding does
+ not save it. See the [version 1 JSON schema](run-summary.schema.json).
+ 
+diff --git a/docs/run-summary.schema.json b/docs/run-summary.schema.json
+index 0b2afd1..fcb88bc 100644
+--- a/docs/run-summary.schema.json
++++ b/docs/run-summary.schema.json
+@@ -102,7 +102,33 @@
+         "cpu_system_ms": { "$ref": "#/$defs/counter" },
+         "peak_rss_kib": { "$ref": "#/$defs/counter" }
+       }
++    },
++    "limits": {
++      "type": ["object", "null"],
++      "description": "Whole-sandbox limits asked for; null when there are none.",
++      "properties": {
++        "memory": { "$ref": "#/$defs/optional_counter" },
++        "max_tasks": { "$ref": "#/$defs/optional_counter" },
++        "cpu_quota": { "$ref": "#/$defs/optional_counter" },
++        "cpus": { "type": ["string", "null"] }
++      }
++    },
++    "cgroup": {
++      "type": ["object", "null"],
++      "description": "Kernel counters of the sandbox's scope; null without --memory, --max-tasks or --cpu-quota. Memory is in bytes.",
++      "required": ["oom_kills", "memory_max_hits", "tasks_refused"],
++      "properties": {
++        "memory_peak": { "$ref": "#/$defs/optional_counter" },
++        "oom_kills": { "$ref": "#/$defs/counter" },
++        "memory_max_hits": { "$ref": "#/$defs/counter" },
++        "tasks_refused": { "$ref": "#/$defs/counter" },
++        "cpu_usage_usec": { "$ref": "#/$defs/optional_counter" },
++        "cpu_throttled_usec": { "$ref": "#/$defs/optional_counter" }
++      }
+     }
+   },
+-  "$defs": { "counter": { "type": "integer", "minimum": 0 } }
++  "$defs": {
++    "counter": { "type": "integer", "minimum": 0 },
++    "optional_counter": { "type": ["integer", "null"], "minimum": 0 }
++  }
+ }
 diff --git a/src/audit.rs b/src/audit.rs
 index b80a046..7cbd115 100644
 --- a/src/audit.rs
@@ -687,10 +751,10 @@ index 29d5982..e86df55 100644
              }
 diff --git a/src/limits.rs b/src/limits.rs
 new file mode 100644
-index 0000000..96293d8
+index 0000000..8867aa1
 --- /dev/null
 +++ b/src/limits.rs
-@@ -0,0 +1,814 @@
+@@ -0,0 +1,820 @@
 +//! Whole-sandbox resource limits (`--memory`, `--max-tasks`,
 +//! `--cpu-quota`, `--cpus`) and the exit report that explains a death.
 +//!
@@ -979,6 +1043,10 @@ index 0000000..96293d8
 +        // which would rewrite any `$` in ai-jail's own arguments.
 +        "--expand-environment=no".into(),
 +        format!("--unit={unit}").into(),
++        // Without one, the description is the whole command line, and the
++        // user manager logs it: literal `--env NAME=VALUE` pairs and prompts
++        // would stay in the journal.
++        format!("--description={unit}").into(),
 +    ];
 +    for prop in limits.scope_properties() {
 +        argv.push("-p".into());
@@ -1332,6 +1400,8 @@ index 0000000..96293d8
 +        assert_eq!(argv[0], "systemd-run");
 +        assert!(argv.contains(&"--expand-environment=no".to_string()));
 +        assert!(argv.contains(&"--unit=ai-jail-42".to_string()));
++        // systemd logs the description; it must not default to the argv.
++        assert!(argv.contains(&"--description=ai-jail-42".to_string()));
 +        let sep = argv.iter().position(|a| a == "--").unwrap();
 +        assert_eq!(
 +            &argv[sep + 1..],
@@ -1506,7 +1576,7 @@ index 0000000..96293d8
 +    }
 +}
 diff --git a/src/main.rs b/src/main.rs
-index b375964..0d1dc69 100644
+index b375964..d3d3f17 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -16,6 +16,7 @@ mod forge_auth;
@@ -1604,10 +1674,20 @@ index b375964..0d1dc69 100644
          let formatted = sandbox::dry_run(
              &guard,
              config,
-@@ -2838,6 +2891,26 @@ fn run(
-         );
-     }
- 
+@@ -2778,8 +2831,7 @@ fn run(
+                     &config.command,
+                     serde_json::json!({"kind": "launch_error"}),
+                     None,
+-                    serde_json::Value::Null,
+-                    serde_json::Value::Null,
++                    run_summary::RunUsage::default(),
+                 );
+             }
+             return Err(error);
+@@ -2819,6 +2871,18 @@ fn run(
+     // what the report says; macOS accepts the flag and changes nothing.
+     #[cfg(target_os = "linux")]
+     let teardown_section = launch_bracket.teardown.finish();
 +    // Read what the sandbox's cgroup counted while the scope still
 +    // exists (this process keeps it alive), and explain a death the
 +    // exit code alone cannot -- also under --exec, where a harness
@@ -1620,6 +1700,31 @@ index b375964..0d1dc69 100644
 +    };
 +    #[cfg(not(target_os = "linux"))]
 +    let cgroup_report: Option<limits::CgroupReport> = None;
+     if let Some(summary) = summary {
+         #[cfg(target_os = "linux")]
+         let (teardown, resources) =
+@@ -2833,11 +2897,30 @@ fn run(
+             egress_proxy
+                 .as_ref()
+                 .map(|_| (egress_stats.snapshot(), egress_complete)),
+-            teardown,
+-            resources,
++            run_summary::RunUsage {
++                teardown,
++                resources,
++                limits: if resource_limits.is_empty() {
++                    serde_json::Value::Null
++                } else {
++                    resource_limits.to_json()
++                },
++                cgroup: cgroup_report.as_ref().map_or(
++                    serde_json::Value::Null,
++                    limits::CgroupReport::to_json,
++                ),
++            },
+         );
+     }
+ 
 +    if let Some(msg) = limits::describe_exit(
 +        exit_code,
 +        &resource_limits,
@@ -1631,7 +1736,7 @@ index b375964..0d1dc69 100644
      // Append the launch record only now: exit code and duration are
      // what make it an audit trail rather than a log of intentions.
      if let Some(log) = &audit_log {
-@@ -2875,6 +2948,9 @@ fn run(
+@@ -2875,6 +2958,9 @@ fn run(
              duration: launch_start.elapsed(),
              rlimits: &effective_limits,
              cpus: config.cpus.as_deref(),
@@ -1641,6 +1746,53 @@ index b375964..0d1dc69 100644
          }));
      }
  
+diff --git a/src/run_summary.rs b/src/run_summary.rs
+index c64afbe..74303e5 100644
+--- a/src/run_summary.rs
++++ b/src/run_summary.rs
+@@ -26,6 +26,19 @@ pub(crate) struct RunSummary {
+     start: Instant,
+ }
+ 
++/// What the run used and left behind, as JSON; `null` where not measured.
++#[derive(Default)]
++pub(crate) struct RunUsage {
++    pub(crate) teardown: Value,
++    pub(crate) resources: Value,
++    /// The whole-sandbox limits asked for, as in the audit record.
++    pub(crate) limits: Value,
++    /// What the kernel counted in the sandbox's cgroup. Unlike `resources`
++    /// it survives the death of the in-sandbox wrapper, so an OOM kill at
++    /// `--memory` shows here.
++    pub(crate) cgroup: Value,
++}
++
+ impl RunSummary {
+     pub(crate) fn open(path: &Path) -> Result<Self, String> {
+         let open = || -> io::Result<Self> {
+@@ -77,8 +90,7 @@ impl RunSummary {
+         command: &[String],
+         exit: Value,
+         egress: Option<(crate::egress_log::EgressTotals, bool)>,
+-        teardown: Value,
+-        resources: Value,
++        usage: RunUsage,
+     ) {
+         let egress = egress.map(|(totals, complete)| {
+             json!({
+@@ -99,8 +111,10 @@ impl RunSummary {
+             "program": crate::command::basename(command),
+             "exit": exit,
+             "egress": egress,
+-            "teardown": teardown,
+-            "resources": resources,
++            "teardown": usage.teardown,
++            "resources": usage.resources,
++            "limits": usage.limits,
++            "cgroup": usage.cgroup,
+         });
+         if let Err(error) = self.publish(run_id, &document) {
+             crate::output::security_warn(&format!(
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
 index 45de232..dc5b211 100644
 --- a/src/sandbox/bwrap.rs
@@ -1660,10 +1812,10 @@ index 45de232..dc5b211 100644
          "--gpu".into()
 diff --git a/tests/resource_limits.rs b/tests/resource_limits.rs
 new file mode 100644
-index 0000000..83c93e0
+index 0000000..116dd13
 --- /dev/null
 +++ b/tests/resource_limits.rs
-@@ -0,0 +1,348 @@
+@@ -0,0 +1,399 @@
 +// End-to-end tests for the whole-sandbox resource limits: `--cpus`
 +// (CPU affinity locked by seccomp) and `--memory` / `--max-tasks` /
 +// `--cpu-quota` (a systemd user scope), plus the exit report that
@@ -1846,11 +1998,18 @@ index 0000000..83c93e0
 +fn memory_limit_death_is_reported_as_oom() {
 +    require!(bwrap_available(), "bwrap cannot create user namespaces");
 +    require!(scope_available(), "no systemd user session");
++    let reports = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
++        .join(format!("oom-summary-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&reports);
++    std::fs::create_dir_all(&reports).unwrap();
++    let summary = reports.join("run.json");
 +    let (output, home) = run_in(
 +        "oom",
 +        &[
 +            "--exec",
 +            "--audit-log",
++            "--run-summary",
++            summary.to_str().unwrap(),
 +            "--memory",
 +            "64M",
 +            "bash",
@@ -1871,6 +2030,50 @@ index 0000000..83c93e0
 +        "{record}"
 +    );
 +    assert!(record["cgroup"]["memory_peak"].as_u64().is_some());
++
++    // The summary says the same, whatever became of the in-jail wrapper.
++    let summary: serde_json::Value =
++        serde_json::from_slice(&std::fs::read(&summary).unwrap()).unwrap();
++    assert_eq!(summary["limits"], record["limits"]);
++    assert_eq!(summary["cgroup"], record["cgroup"]);
++    let _ = std::fs::remove_dir_all(&reports);
++}
++
++#[test]
++fn the_scope_description_does_not_carry_the_command_line() {
++    require!(bwrap_available(), "bwrap cannot create user namespaces");
++    require!(scope_available(), "no systemd user session");
++    // The supervisor's own cgroup names the scope; the test reads the
++    // description systemd logs while the sandbox is still running.
++    let (project, home) = test_tree("description");
++    let mut child = Command::new(ai_jail())
++        .args(["--clean", "--no-save-config", "--exec", "--memory", "256M"])
++        .args(["--env", "PROBE=not-for-the-journal"])
++        .args(["sh", "-c", "echo up; sleep 3"])
++        .current_dir(&project)
++        .env("HOME", &home)
++        .env_remove("XDG_CONFIG_HOME")
++        .stdout(std::process::Stdio::piped())
++        .stderr(std::process::Stdio::null())
++        .spawn()
++        .unwrap();
++    let mut up = [0_u8; 2];
++    std::io::Read::read_exact(child.stdout.as_mut().unwrap(), &mut up).unwrap();
++    let cgroup =
++        std::fs::read_to_string(format!("/proc/{}/cgroup", child.id()))
++            .unwrap();
++    let scope = cgroup.trim().rsplit('/').next().unwrap().to_owned();
++    let shown = Command::new("systemctl")
++        .args(["--user", "show", "-p", "Description", &scope])
++        .output()
++        .unwrap();
++    let _ = child.kill();
++    let _ = child.wait();
++    let shown = text(&shown.stdout);
++    assert_eq!(
++        shown.trim(),
++        format!("Description={}", scope.trim_end_matches(".scope"))
++    );
 +}
 +
 +#[test]

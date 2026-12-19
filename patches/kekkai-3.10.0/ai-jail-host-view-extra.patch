@@ -80,10 +80,10 @@ index 74caeef..103ab34 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 39ec389..b897212 100644
+index 29578f4..64b42db 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -848,12 +848,28 @@ namespace; DMI is hidden; `/etc/machine-id` is the sandbox's own.
+@@ -854,12 +854,28 @@ namespace; DMI is hidden; `/etc/machine-id` is the sandbox's own.
    `/proc/meminfo` stays the host's.
  - Machine id: kept in `DIR/machine-id` under `--state-root DIR`, so it stays the
    same between launches; a fresh one per launch otherwise.
@@ -254,7 +254,7 @@ index 65e0d75..287beb7 100644
                  config.command =
                      vec!["claude".into(), "--token=top-secret".into()];
 diff --git a/src/main.rs b/src/main.rs
-index 02a028b..ef3a901 100644
+index ca0f309..847e7dc 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -391,6 +391,16 @@ fn checked_limits(
@@ -294,7 +294,7 @@ index 02a028b..ef3a901 100644
  
      // Handle status command
      if cli.status {
-@@ -3063,7 +3079,7 @@ mod tests {
+@@ -3073,7 +3089,7 @@ mod tests {
          running_inside_multiplexer, should_auto_save_project_config,
          should_check_update, should_save_global_preferences,
          untrusted_project_command_carries_credentials, validate_egress_log_on,
@@ -303,7 +303,7 @@ index 02a028b..ef3a901 100644
      };
      use crate::cli::CliArgs;
      use crate::config::{BrowserProfile, Config};
-@@ -3557,6 +3573,23 @@ mod tests {
+@@ -3567,6 +3583,23 @@ mod tests {
          assert!(validate_network_flags(&Config::default()).is_ok());
      }
  

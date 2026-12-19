@@ -78,10 +78,10 @@ index 6433c2d..7dfbcad 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 914f4f4..519f0e5 100644
+index d07deff..c17f92d 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -871,6 +871,16 @@ sandbox's host name, its age as uptime, no load, memory sized to `--memory`.
+@@ -877,6 +877,16 @@ sandbox's host name, its age as uptime, no load, memory sized to `--memory`.
  Each of those calls costs a round trip to ai-jail; only the native
  architecture is trapped.
  
@@ -240,7 +240,7 @@ index 1759af7..5c51347 100644
                  config.command =
                      vec!["claude".into(), "--token=top-secret".into()];
 diff --git a/src/main.rs b/src/main.rs
-index a622b7b..fa8a1d0 100644
+index d52618e..4163732 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -401,6 +401,9 @@ fn validate_overlay_system(config: &config::Config) -> Result<(), String> {
@@ -253,7 +253,7 @@ index a622b7b..fa8a1d0 100644
      Ok(())
  }
  
-@@ -3603,6 +3606,21 @@ mod tests {
+@@ -3613,6 +3616,21 @@ mod tests {
          };
          let error = validate_overlay_system(&syscalls).unwrap_err();
          assert!(error.contains("--syscall-view"), "{error}");

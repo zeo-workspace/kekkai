@@ -121,7 +121,7 @@ index 3233f4d..e835a26 100644
      fn parse_proxy_bridge_internal_mode() {
          let args = parse_test(&[
 diff --git a/src/main.rs b/src/main.rs
-index a19aa6f..8fd7e5e 100644
+index 6a1d159..e5a1ed9 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -25,6 +25,7 @@ mod run_summary;

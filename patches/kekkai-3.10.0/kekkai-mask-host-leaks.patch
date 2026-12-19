@@ -121,10 +121,10 @@ index f3c7889..2a28bf6 100644
  `--hostname NAME` gives the sandbox a host name other than `ai-sandbox`, so a
  caller can make each project look like a machine of its own. One name
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 5748272..08949eb 100644
+index 9924f2d..31ff084 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -836,7 +836,7 @@ launch, as a wrapper such as an editor does with a directory per project.
+@@ -842,7 +842,7 @@ launch, as a wrapper such as an editor does with a directory per project.
  
  `--mask-host` gives the sandbox a hardware view sized to its limits instead of
  the host's: `/proc/cpuinfo` (model `Virtual CPU`), `/proc/stat`,
@@ -133,7 +133,7 @@ index 5748272..08949eb 100644
  launch, and `/proc/uptime` counts from the sandbox's start (rewritten once a
  second; idle time is that age times the sandbox's CPU count), so `uptime` keeps
  working; `/sys/fs/cgroup` shows only the sandbox's own cgroup, in its own cgroup
-@@ -854,6 +854,15 @@ namespace; DMI is hidden; `/etc/machine-id` is the sandbox's own.
+@@ -860,6 +860,15 @@ namespace; DMI is hidden; `/etc/machine-id` is the sandbox's own.
    boot id is the sandbox's own; `/etc/crypttab`, the partition, disk, NUMA,
    memory-block, interrupt, scheduler and pressure files, `/etc/portage`, the
    kernel's modules and sources are empty. A path the host lacks is skipped.
@@ -149,7 +149,7 @@ index 5748272..08949eb 100644
  - Clocks: `CLOCK_BOOTTIME`, `CLOCK_MONOTONIC` and `sysinfo().uptime` start at
    the launch, in a time namespace (skipped with a warning without
    `CONFIG_TIME_NS`).
-@@ -879,7 +888,10 @@ shell startup, the system git and npm configuration, interpreter selection
+@@ -885,7 +894,10 @@ shell startup, the system git and npm configuration, interpreter selection
  `managed-settings.json` -- so `hostname`, `fstab`, `ssh/` and every service's
  configuration are absent. Symlinks are recreated and resolve inside the
  sandbox. The full list, with the reason for each entry, is in

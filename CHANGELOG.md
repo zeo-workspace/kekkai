@@ -19,6 +19,17 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 - **`kekkai-claude-dir-dest`**: that warning reads the `SRC` of `SRC:DEST`, and stays quiet
   when `DEST` is `~/.claude`, where its advice would make the file import itself.
 
+- **`ai-jail-resource-limits`**: `--run-summary` has `limits` and `cgroup` (peak memory, OOM
+  kills, refused forks), so a wrapper learns that a run died at `--memory` without reading
+  stderr. Both are null without limits; `schema_version` stays 1.
+
+### Security
+
+- **`ai-jail-resource-limits`**: with `--memory`, `--max-tasks` or `--cpu-quota`, systemd wrote
+  the jail's whole command line to the user journal, a literal `--env NAME=VALUE` included.
+  The scope is now described by its unit name. Lines written by earlier versions stay in the
+  journal until it rotates: rotate any secret passed that way.
+
 ### Fixed
 
 - **`ai-jail-secret-scope`**: three end-to-end tests of `--secret`

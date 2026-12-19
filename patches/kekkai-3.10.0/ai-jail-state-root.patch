@@ -45,10 +45,10 @@ index 4cffa41..079d3e6 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 945a92c..ca8adf5 100644
+index 8746fe2..df71df8 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -814,6 +814,24 @@ When ai-jail saves a global preference, it updates the linked file and
+@@ -820,6 +820,24 @@ When ai-jail saves a global preference, it updates the linked file and
  leaves the link in place. A read-only map of the parent directory at its
  original path can still be used, with the global config file masked.
  
@@ -259,7 +259,7 @@ index e86df55..e83503a 100644
                  config.command =
                      vec!["claude".into(), "--token=top-secret".into()];
 diff --git a/src/main.rs b/src/main.rs
-index 0d1dc69..02a028b 100644
+index d3d3f17..ca0f309 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -26,6 +26,7 @@ mod sandbox;
@@ -327,7 +327,7 @@ index 0d1dc69..02a028b 100644
          bootstrap::run(cli.verbose, config.claude_dir.as_deref())?;
          return Ok(0);
      }
-@@ -4584,3 +4622,43 @@ mod tests {
+@@ -4594,3 +4632,43 @@ mod tests {
          assert_eq!(error_exit_code("ordinary configuration error"), 1);
      }
  }

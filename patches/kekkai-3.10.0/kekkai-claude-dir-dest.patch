@@ -64,10 +64,10 @@ index 6b7d75b..b49ca32 100644
                                  cap the whole sandbox (Linux, systemd user
                                  session; see Resource limits)
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 023d0ea..e303107 100644
+index 64e4d0f..8229244 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -823,7 +823,14 @@ Claude config, on disk under `DIR` instead of in memory:
+@@ -829,7 +829,14 @@ Claude config, on disk under `DIR` instead of in memory:
    still mounted on top of it, as they are on the default tmpfs.
  - `DIR/tmp` backs `/tmp`.
  - `DIR/claude` becomes `CLAUDE_CONFIG_DIR`, unless `--claude-dir` names another
@@ -202,7 +202,7 @@ index a44c794..0b3fcb2 100644
      fn regression_old_config_with_claude_dir_and_outside_map_parses() {
          let old = r#"
 diff --git a/src/main.rs b/src/main.rs
-index 6be7ae7..c9113af 100644
+index 9c72503..6961df3 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -452,6 +452,34 @@ fn validate_overlay_system(config: &config::Config) -> Result<(), String> {
@@ -305,7 +305,7 @@ index 6be7ae7..c9113af 100644
      {
          output::warn(&warning);
      }
-@@ -3186,15 +3232,16 @@ mod tests {
+@@ -3196,15 +3242,16 @@ mod tests {
      use super::{
          LaunchRunner, apply_browser_profile, browser_display_hint,
          build_noninteractive_onboarding_effective, build_onboarding_effective,
@@ -331,7 +331,7 @@ index 6be7ae7..c9113af 100644
          untrusted_project_command_carries_credentials, validate_egress_log_on,
          validate_network_flags, validate_overlay_system, validate_write_flags,
      };
-@@ -3257,6 +3304,42 @@ mod tests {
+@@ -3267,6 +3314,42 @@ mod tests {
          let _ = fs::remove_dir_all(&root);
      }
  
@@ -374,7 +374,7 @@ index 6be7ae7..c9113af 100644
      #[test]
      fn egress_log_is_refused_off_linux_even_with_filtered_egress() {
          let path = std::path::Path::new("/tmp/egress.jsonl");
-@@ -4912,4 +4995,88 @@ mod state_root_tests {
+@@ -4922,4 +5005,88 @@ mod state_root_tests {
          apply_state_root_on(&mut given, true, true).unwrap();
          assert_eq!(given.claude_dir, Some("/elsewhere/claude".into()));
      }

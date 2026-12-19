@@ -87,10 +87,10 @@ index 7e0c37c..fed16e4 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 4c846a3..5748272 100644
+index 4b19f4f..9924f2d 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -888,6 +888,22 @@ sandbox gets that `/etc/hostname` either way, so the host's own name no longer
+@@ -894,6 +894,22 @@ sandbox gets that `/etc/hostname` either way, so the host's own name no longer
  shows through it. The name is one DNS label -- lowercase letters, digits and
  hyphens, at most 63 -- and anything else is refused.
  
@@ -278,7 +278,7 @@ index 2578008..bb9ec76 100644
                  config.command =
                      vec!["claude".into(), "--token=top-secret".into()];
 diff --git a/src/main.rs b/src/main.rs
-index 48b9a8f..6be7ae7 100644
+index fea1630..9c72503 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -443,9 +443,34 @@ fn validate_overlay_system(config: &config::Config) -> Result<(), String> {
@@ -316,7 +316,7 @@ index 48b9a8f..6be7ae7 100644
  /// `--egress-log` only sees what the filtered-egress proxy relays, so with
  /// the network off or full it would log nothing while looking enabled.
  /// Checked on the finalized config: a config file or a harness
-@@ -3711,6 +3736,21 @@ mod tests {
+@@ -3721,6 +3746,21 @@ mod tests {
          };
          let error = validate_overlay_system(&dotted).unwrap_err();
          assert!(error.contains("--hostname"), "{error}");

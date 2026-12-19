@@ -97,10 +97,10 @@ index 079d3e6..74caeef 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index ca8adf5..39ec389 100644
+index df71df8..29578f4 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -832,6 +832,30 @@ nothing. The flag is Linux only, refused under `--lockdown` (whose `$HOME` and
+@@ -838,6 +838,30 @@ nothing. The flag is Linux only, refused under `--lockdown` (whose `$HOME` and
  `/tmp` stay in memory on purpose), and never saved to a profile: pass it on each
  launch, as a wrapper such as an editor does with a directory per project.
  

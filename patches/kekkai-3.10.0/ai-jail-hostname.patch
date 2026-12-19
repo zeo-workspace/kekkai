@@ -67,10 +67,10 @@ index 7dfbcad..7e0c37c 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 519f0e5..4c846a3 100644
+index c17f92d..4b19f4f 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -881,6 +881,13 @@ configuration are absent. Symlinks are recreated and resolve inside the
+@@ -887,6 +887,13 @@ configuration are absent. Symlinks are recreated and resolve inside the
  sandbox. The full list, with the reason for each entry, is in
  `src/sandbox/minimal_etc.rs`.
  
@@ -289,7 +289,7 @@ index 5c51347..2578008 100644
                  config.command =
                      vec!["claude".into(), "--token=top-secret".into()];
 diff --git a/src/main.rs b/src/main.rs
-index fa8a1d0..242fc7e 100644
+index 4163732..5617ec3 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -404,6 +404,11 @@ fn validate_overlay_system(config: &config::Config) -> Result<(), String> {
@@ -315,7 +315,7 @@ index fa8a1d0..242fc7e 100644
  
      // Filtered egress: the CONNECT proxy runs as threads in this
      // supervisor process. On Linux the sandbox reaches it through the
-@@ -3621,6 +3628,17 @@ mod tests {
+@@ -3631,6 +3638,17 @@ mod tests {
              ..Config::default()
          };
          assert!(validate_overlay_system(&etc_masked).is_ok());

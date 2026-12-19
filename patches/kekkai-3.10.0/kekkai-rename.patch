@@ -710,10 +710,10 @@ index bb9ec76..3830074 100644
                  if std::env::var_os("XDG_CONFIG_HOME")
                      .is_none_or(|value| value.is_empty())
 diff --git a/src/limits.rs b/src/limits.rs
-index 96293d8..fd3abf5 100644
+index 8867aa1..e7d81de 100644
 --- a/src/limits.rs
 +++ b/src/limits.rs
-@@ -416,7 +416,7 @@ pub fn enter_scope(
+@@ -420,7 +420,7 @@ pub fn enter_scope(
      let exe = std::env::current_exe()
          .map_err(|e| format!("resource limits: cannot resolve ai-jail: {e}"))?;
      let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
@@ -722,7 +722,7 @@ index 96293d8..fd3abf5 100644
      let argv = scope_command(limits, &unit, &exe, &args);
      let mut cmd = std::process::Command::new(&argv[0]);
      cmd.args(&argv[1..]).env(SCOPE_ENV, &unit);
-@@ -628,7 +628,7 @@ mod tests {
+@@ -632,7 +632,7 @@ mod tests {
          };
          let argv = scope_command(
              &limits,
@@ -731,17 +731,20 @@ index 96293d8..fd3abf5 100644
              std::path::Path::new("/usr/bin/ai-jail"),
              &["--env".into(), "X=$HOME".into(), "claude".into()],
          );
-@@ -638,7 +638,7 @@ mod tests {
+@@ -642,9 +642,9 @@ mod tests {
              .collect();
          assert_eq!(argv[0], "systemd-run");
          assert!(argv.contains(&"--expand-environment=no".to_string()));
 -        assert!(argv.contains(&"--unit=ai-jail-42".to_string()));
 +        assert!(argv.contains(&"--unit=kekkai-42".to_string()));
+         // systemd logs the description; it must not default to the argv.
+-        assert!(argv.contains(&"--description=ai-jail-42".to_string()));
++        assert!(argv.contains(&"--description=kekkai-42".to_string()));
          let sep = argv.iter().position(|a| a == "--").unwrap();
          assert_eq!(
              &argv[sep + 1..],
 diff --git a/src/main.rs b/src/main.rs
-index c9113af..4ea95a2 100644
+index 6961df3..8bdef73 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -8,6 +8,7 @@ mod cli;
@@ -770,7 +773,7 @@ index c9113af..4ea95a2 100644
      );
      if internal_quiet {
          output::set_quiet(true);
-@@ -4948,7 +4949,7 @@ mod tests {
+@@ -4958,7 +4959,7 @@ mod tests {
          );
          assert_eq!(
              error_exit_code(
@@ -1793,7 +1796,7 @@ index 0d9dcbc..ff24ef0 100644
  
      fn prepare_store(&self) {
 diff --git a/tests/resource_limits.rs b/tests/resource_limits.rs
-index 83c93e0..f45416f 100644
+index 116dd13..678f9b7 100644
 --- a/tests/resource_limits.rs
 +++ b/tests/resource_limits.rs
 @@ -60,7 +60,7 @@ macro_rules! require {
