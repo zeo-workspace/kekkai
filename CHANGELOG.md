@@ -7,6 +7,40 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+### Changed (series `patches/kekkai-3.10.0/`, the pin `upstream` promoted to v3.10.0)
+
+- **Carried onto ai-jail v3.10.0** (`70c7c47`), which brings `HOST:PORT` for
+  `--allow-private-host`, the reset of xterm modifyOtherKeys on exit (Ctrl+D printed
+  `;5;100~`), harness names in `capabilities --json`, the warning when `--claude-dir` hides
+  the global `CLAUDE.md`, and three macOS profile fixes. No dependency changed: the ebuild's
+  `CRATES` are 3.9.0's. Every flag of v3.10.0 is in kekkai.
+- **Narrower than 3.9.0**: an `--allow-private-host HOST` without a port now reaches a
+  private address on 443 and 80 only; another port (SSH's 22 included) must be named there.
+- **`kekkai-claude-dir-dest`**: that warning reads the `SRC` of `SRC:DEST`, and stays quiet
+  when `DEST` is `~/.claude`, where its advice would make the file import itself.
+
+### Fixed
+
+- **`ai-jail-secret-scope`**: three end-to-end tests of `--secret`
+  (`tests/phantom_secrets.rs`) failed since the patch landed, 3.9.0 included: they sent the
+  placeholder in a header the scope refuses. Unseen because they need
+  `--features test-hooks`, which the runs recorded below did not pass. They use `x-api-key`
+  now, and a new test proves another header answers 400. The shipped code was right and
+  did not change.
+
+### Evidence
+
+- On the desktop (8 cores, 2026-12-19), in an isolated `HOME` with the target directory
+  inside the tree, so the real-jail tests run: `cargo test --features test-hooks` 2164 passed
+  against upstream v3.10.0's 1933, the same three failing in both (two `signals::tests`,
+  `run_summary_preserves_exit_status_and_has_private_permissions`). `verify.sh` 18/18, the
+  series rebuilds the tested tree byte for byte, `selftest.sh` 34/34, fmt, clippy
+  `-D warnings`, shellcheck and shfmt clean. A real jail with the host view, the limits and
+  `--claude-dir SRC:DEST` ran. `osv-scanner` and `cargo audit`: no findings on either lock.
+  Not run: macOS, an emerge of the new ebuild, and Zeo on this version.
+- **Run the suite with a private `HOME`**: upstream's `tests/sandbox_escape.rs` does not
+  isolate it, and writes project records and `no_status_bar = true` into the real store.
+
 ## [3.9.0] — 2026-12-17
 
 Packaged as `sys-apps/kekkai-3.9.0`. The ebuild fetches the series as the release asset

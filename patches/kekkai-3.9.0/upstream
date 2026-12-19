@@ -1,0 +1,8 @@
+# Pin of the series sys-apps/kekkai-3.9.0 shipped; ../../upstream moved to v3.10.0 on 2026-12-19.
+repo=https://github.com/akitaonrails/ai-jail
+name=ai-jail
+version=3.9.0
+tag=v3.9.0
+tag_sha=a95ae2104e5a3e68e63ebdf71d7cfe113565b85b
+commit=4533e294a4890fa41cacbb61fdbef455da377b89
+archive=ai-jail-3.9.0.tar.gz

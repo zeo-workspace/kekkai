@@ -12,7 +12,7 @@ This repository holds no fork of the source. It holds:
 - `scripts/` -- the tooling that proves and maintains the series;
 - `packaging/gentoo/` -- the `sys-apps/kekkai` ebuild that ships it. It fetches the series as the release asset of its revision's tag, so the overlay keeps no patch.
 
-## The series (3.9.0)
+## The series (3.10.0)
 
 | Patch | What it adds |
 |---|---|
@@ -43,7 +43,7 @@ Only `kekkai-rename` is kekkai's alone, which is why it is last.
 
 ```bash
 scripts/verify.sh                 # the series applies to pristine upstream, fuzz 0
-scripts/prepare-tree.sh           # work/kekkai-3.9.0: baseline + one commit per patch
+scripts/prepare-tree.sh           # work/kekkai-3.10.0: baseline + one commit per patch
 scripts/check-sync.sh <ebuild>    # an ebuild's PATCHES and what it ships (files/, or the tag's archive) match the series
 scripts/refresh.sh --from 3.7.1 --to 3.8.0 --tag v3.8.0   # carry the series to a new release
 scripts/patch-branches.sh --dry-run   # one upstream-PR branch per patch, in ./fork (gitignored clone)

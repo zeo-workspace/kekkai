@@ -6,8 +6,8 @@
 # archive -- the GitHub tag tarball Portage already fetched, under DISTDIR; its root is <name>-<version>/
 repo=https://github.com/akitaonrails/ai-jail
 name=ai-jail
-version=3.9.0
-tag=v3.9.0
-tag_sha=a95ae2104e5a3e68e63ebdf71d7cfe113565b85b
-commit=4533e294a4890fa41cacbb61fdbef455da377b89
-archive=ai-jail-3.9.0.tar.gz
+version=3.10.0
+tag=v3.10.0
+tag_sha=a5dae167345b27bcefc070d982fc224606e2c13e
+commit=70c7c47661b638c46aa89d0ae9fb227105ae0d1d
+archive=ai-jail-3.10.0.tar.gz
