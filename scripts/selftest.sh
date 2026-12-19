@@ -106,6 +106,17 @@ check "prepare-tree: the result holds both edits" \
 check "prepare-tree: reuses an existing tree" \
 	grep -q reusing <(bash "${HERE}/prepare-tree.sh")
 
+check "ci-tree: builds the tree from the pin's repo alone" \
+	env KK_FORK="${SCRATCH}/no-fork" bash "${HERE}/ci-tree.sh" "${SCRATCH}/ci-tree"
+check "ci-tree: the result holds both edits and no git metadata" \
+	test "$(cat "${SCRATCH}/ci-tree/a.txt" "${SCRATCH}/ci-tree/b.txt"), $(ls -A "${SCRATCH}/ci-tree")" = "$(printf 'one\nTWO\nthree\nALPHA, a.txt\nb.txt')"
+check_fails "ci-tree: refuses to build over an existing directory" \
+	bash "${HERE}/ci-tree.sh" "${SCRATCH}/ci-tree"
+sed -i "s/^commit=.*/commit=$(git -C "${FAKE_UPSTREAM}" rev-parse 'v1.1^{commit}')/" "${REPO}/upstream"
+check_fails "ci-tree: a tag that is not at the pinned commit fails" \
+	bash "${HERE}/ci-tree.sh" "${SCRATCH}/ci-tree-moved"
+sed -i "s/^commit=.*/commit=${V10}/" "${REPO}/upstream"
+
 EB="${SCRATCH}/ovl/sys-apps/fake"
 mkdir -p "${EB}/files"
 cp "${S}/fake-two.patch" "${S}/fake-b.patch" "${EB}/files/"
