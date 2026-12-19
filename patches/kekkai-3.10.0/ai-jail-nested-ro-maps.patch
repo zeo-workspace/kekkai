@@ -135,7 +135,7 @@ index 099b3d9..f3c7889 100644
  
  The private home is a fresh tmpfs per launch. Nothing persists between runs
 diff --git a/docs/SECURITY.md b/docs/SECURITY.md
-index cc19d59..6370c78 100644
+index 4cdbc60..1bf4ebe 100644
 --- a/docs/SECURITY.md
 +++ b/docs/SECURITY.md
 @@ -251,6 +251,16 @@ separate `--macos-host-ipc` flag grants broad host IPC.

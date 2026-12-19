@@ -783,10 +783,10 @@ index 6961df3..8bdef73 100644
              ),
              crate::integration::EXIT_BACKEND_UNAVAILABLE
 diff --git a/src/proxy.rs b/src/proxy.rs
-index fd2ebe5..ba70316 100644
+index 504a702..23d1c3f 100644
 --- a/src/proxy.rs
 +++ b/src/proxy.rs
-@@ -3919,7 +3919,7 @@ mod tests {
+@@ -3948,7 +3948,7 @@ mod tests {
          drop(proxy);
  
          let content = std::fs::read_to_string(
@@ -795,7 +795,7 @@ index fd2ebe5..ba70316 100644
          )
          .unwrap();
          let records: Vec<serde_json::Value> = content
-@@ -3962,7 +3962,7 @@ mod tests {
+@@ -3991,7 +3991,7 @@ mod tests {
          drop(proxy);
  
          let content = std::fs::read_to_string(
@@ -804,7 +804,7 @@ index fd2ebe5..ba70316 100644
          )
          .unwrap();
          let record: serde_json::Value =
-@@ -4485,7 +4485,7 @@ mod tests {
+@@ -4551,7 +4551,7 @@ mod tests {
          // The audit record shows exactly one substitution -- KEY_A's
          // placeholder in Authorization -- not two.
          let content = std::fs::read_to_string(
@@ -813,7 +813,7 @@ index fd2ebe5..ba70316 100644
          )
          .unwrap();
          let record: serde_json::Value =
-@@ -5476,7 +5476,7 @@ mod tests {
+@@ -5542,7 +5542,7 @@ mod tests {
              std::thread::sleep(Duration::from_millis(20));
          }
          let content = std::fs::read_to_string(

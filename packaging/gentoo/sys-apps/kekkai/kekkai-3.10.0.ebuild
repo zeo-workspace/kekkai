@@ -209,7 +209,7 @@ IUSE="+ai-jail-symlink chromium-launcher"
 RDEPEND="
 	!sys-apps/ai-jail
 	!sys-apps/ai-jail-bin
-	sys-apps/bubblewrap
+	>=sys-apps/bubblewrap-0.12.0
 	chromium-launcher? ( www-client/chromium )
 "
 

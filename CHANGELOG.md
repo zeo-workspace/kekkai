@@ -29,6 +29,16 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   the jail's whole command line to the user journal, a literal `--env NAME=VALUE` included.
   The scope is now described by its unit name. Lines written by earlier versions stay in the
   journal until it rotates: rotate any secret passed that way.
+- **`ai-jail-secret-scope`**: the real value of a `--secret` could reach the sandbox in a
+  response header. Only the first response head was scrubbed, and a request with
+  `Expect: 100-continue` makes that the `100 Continue`, not the final one. Needs a bound host
+  that repeats the credential in a header, such as a redirect keeping a `?param` secret. Every
+  head is scrubbed now. 3.9.0 is affected.
+- **`ai-jail-secret-scope`**: a placeholder in a `TRACE` or `TRACK` request is refused, since the
+  answer repeats the request in its body.
+- **Packaging**: the ebuild requires `>=sys-apps/bubblewrap-0.12.0`. Older ones follow parent
+  symlinks out of the sandbox during setup (GHSA-pxhw-h44j-8pfx), and `--state-root` keeps a
+  home the sandbox wrote between launches.
 
 ### Fixed
 
