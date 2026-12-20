@@ -7,6 +7,11 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+## [3.10.0] — 2026-12-19
+
+Packaged as `sys-apps/kekkai-3.10.0`. The ebuild fetches the series as the release asset
+`kekkai-3.10.0-patches.tar.xz` of the tag `v3.10.0`.
+
 ### Changed (series `patches/kekkai-3.10.0/`, the pin `upstream` promoted to v3.10.0)
 
 - **Carried onto ai-jail v3.10.0** (`70c7c47`), which brings `HOST:PORT` for
@@ -18,7 +23,6 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   private address on 443 and 80 only; another port (SSH's 22 included) must be named there.
 - **`kekkai-claude-dir-dest`**: that warning reads the `SRC` of `SRC:DEST`, and stays quiet
   when `DEST` is `~/.claude`, where its advice would make the file import itself.
-
 - **`ai-jail-resource-limits`**: `--run-summary` has `limits` and `cgroup` (peak memory, OOM
   kills, refused forks), so a wrapper learns that a run died at `--memory` without reading
   stderr. Both are null without limits; `schema_version` stays 1.
