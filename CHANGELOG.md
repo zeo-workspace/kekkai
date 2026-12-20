@@ -63,7 +63,20 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   series rebuilds the tested tree byte for byte, `selftest.sh` 34/34, fmt, clippy
   `-D warnings`, shellcheck and shfmt clean. A real jail with the host view, the limits and
   `--claude-dir SRC:DEST` ran. `osv-scanner` and `cargo audit`: no findings on either lock.
-  Not run: macOS, an emerge of the new ebuild, and Zeo on this version.
+  Not run: macOS.
+- The `--secret` fix: against a TLS server that answers `100 Continue` and then a redirect
+  repeating the query, the sandbox got the real value before and gets the placeholder now;
+  dropping the loop fails the new test.
+- With the fix for simultaneous launches, the whole series: 2170 passed, the same three
+  failing; `verify.sh` 19/19, clippy and fmt clean; 8 launches at once, 25 rounds: 0 of 200 failed.
+- **The package** (Portage phases without root, scratch overlay, archive built from a local tag):
+  `prepare`, `compile`, `test` (1818 passed, none failing: unit tests only, as before) and
+  `install` end clean, with the files of 3.9.0. Portage's build path must stay short: a socket
+  path over 108 bytes fails six tests, which then poison others.
+- **Zeo 0.64.0 on that binary** (private Xvfb, stub agents, a real ipykernel): two agents started
+  in the same second on a new state root, four launches, no collision; their limits are on the
+  cgroup; a host outside the list is refused and reported; a notebook cell ran in its jail and
+  saw nothing outside the project; quitting Zeo left no process.
 - **Run the suite with a private `HOME`**: upstream's `tests/sandbox_escape.rs` does not
   isolate it, and writes project records and `no_status_bar = true` into the real store.
 
