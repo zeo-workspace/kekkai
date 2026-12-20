@@ -279,6 +279,10 @@ PATCHES+=(
 # is one list. Before the rename.
 PATCHES+=( "${WORKDIR}/${MY_PATCHES}"/kekkai-macos-capabilities.patch )
 
+# kekkai's own: two launches at the same moment in one project no longer fail
+# on each other's .ai-jail placeholder. Before the rename.
+PATCHES+=( "${WORKDIR}/${MY_PATCHES}"/kekkai-concurrent-launch.patch )
+
 PATCHES+=( "${WORKDIR}/${MY_PATCHES}"/kekkai-rename.patch )
 
 src_prepare() {

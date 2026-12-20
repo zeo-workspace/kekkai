@@ -18,6 +18,11 @@ contained the linked global config would be refused like any other exposure.
 Rebased onto ai-jail v3.10.0: --state-root's help follows upstream's longer
 --claude-dir entry, and the cli.rs name list drops what either side documents.
 
+Two launches creating the same root at the same moment both succeed
+(2026-12-19): a directory the other made in between is accepted, after the
+same checks as any existing one -- no symlink, owned by the caller, writable
+by nobody else. Before, the second ended in "File exists".
+
 diff --git a/README.md b/README.md
 index c9d1234..e692920 100644
 --- a/README.md
@@ -488,10 +493,10 @@ index dc5b211..0eb3677 100644
  
 diff --git a/src/state_root.rs b/src/state_root.rs
 new file mode 100644
-index 0000000..51fdaba
+index 0000000..364a5bd
 --- /dev/null
 +++ b/src/state_root.rs
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,260 @@
 +//! `--state-root DIR`: the sandbox's own home, `/tmp` and Claude config on disk.
 +//!
 +//! Without it the sandbox's `$HOME` and `/tmp` are tmpfs mounts: RAM-backed,
@@ -603,17 +608,23 @@ index 0000000..51fdaba
 +            if !create {
 +                return Ok(());
 +            }
-+            std::fs::DirBuilder::new()
++            let created = std::fs::DirBuilder::new()
 +                .recursive(parents)
 +                .mode(0o700)
-+                .create(path)
-+                .map_err(|e| {
-+                    format!(
++                .create(path);
++            match created {
++                Ok(()) => {}
++                // Another launch on the same root made it in between.
++                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
++                Err(e) => {
++                    return Err(format!(
 +                        "--state-root: cannot create {}: {e}",
 +                        path.display()
-+                    )
-+                })?;
-+            // Re-check what now exists: a racing symlink must not pass.
++                    ));
++                }
++            }
++            // Re-check what now exists, whoever made it: a racing symlink
++            // must not pass.
 +            ensure_private_dir(path, false, false)
 +        }
 +        Err(e) => Err(format!(
@@ -654,6 +665,30 @@ index 0000000..51fdaba
 +        }
 +        assert_eq!(mode(&base.join("zeo-jail")), 0o700);
 +        let _ = std::fs::remove_dir_all(&base);
++    }
++
++    #[test]
++    fn launches_at_the_same_moment_share_a_new_root() {
++        for round in 0..50 {
++            let base = scratch(&format!("race-{round}"));
++            let root = base.join("state");
++            let barrier = std::sync::Barrier::new(8);
++            let results: Vec<_> = std::thread::scope(|scope| {
++                let launches: Vec<_> = (0..8)
++                    .map(|_| {
++                        scope.spawn(|| {
++                            barrier.wait();
++                            prepare(&root, true)
++                        })
++                    })
++                    .collect();
++                launches.into_iter().map(|l| l.join().unwrap()).collect()
++            });
++            for result in results {
++                assert_eq!(result.unwrap(), StateRoot::layout(&root));
++            }
++            let _ = std::fs::remove_dir_all(&base);
++        }
 +    }
 +
 +    #[test]

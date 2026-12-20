@@ -652,7 +652,7 @@ index f350709..4ee6e2f 100644
  
      // Grant only the dedicated session scratch dir, never the whole
 diff --git a/src/state_root.rs b/src/state_root.rs
-index 51fdaba..0629562 100644
+index 364a5bd..f87fbe2 100644
 --- a/src/state_root.rs
 +++ b/src/state_root.rs
 @@ -8,7 +8,9 @@
@@ -704,7 +704,7 @@ index 51fdaba..0629562 100644
      Err("--state-root is supported on Linux only".into())
  }
  
-@@ -152,7 +165,7 @@ mod tests {
+@@ -158,7 +171,7 @@ mod tests {
      fn a_missing_root_and_its_parents_are_created_private() {
          let base = scratch("create");
          let root = base.join("zeo-jail/abc123");
@@ -713,8 +713,17 @@ index 51fdaba..0629562 100644
          assert_eq!(layout, StateRoot::layout(&root));
          for dir in [&root, &layout.home, &layout.tmp, &layout.claude] {
              assert!(dir.is_dir(), "{}", dir.display());
-@@ -162,18 +175,27 @@ mod tests {
-         let _ = std::fs::remove_dir_all(&base);
+@@ -179,7 +192,7 @@ mod tests {
+                     .map(|_| {
+                         scope.spawn(|| {
+                             barrier.wait();
+-                            prepare(&root, true)
++                            prepare(&root, true, true)
+                         })
+                     })
+                     .collect();
+@@ -192,18 +205,27 @@ mod tests {
+         }
      }
  
 +    #[test]
@@ -743,7 +752,7 @@ index 51fdaba..0629562 100644
          assert!(err.contains("not an absolute path"), "{err}");
      }
  
-@@ -184,7 +206,7 @@ mod tests {
+@@ -214,7 +236,7 @@ mod tests {
          std::fs::create_dir(&target).unwrap();
          let root = base.join("state");
          std::os::unix::fs::symlink(&target, &root).unwrap();
@@ -752,7 +761,7 @@ index 51fdaba..0629562 100644
          assert!(err.contains("symlink"), "{err}");
          let _ = std::fs::remove_dir_all(&base);
      }
-@@ -197,7 +219,7 @@ mod tests {
+@@ -227,7 +249,7 @@ mod tests {
          std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))
              .unwrap();
          std::os::unix::fs::symlink("/etc", root.join("home")).unwrap();
@@ -761,7 +770,7 @@ index 51fdaba..0629562 100644
          assert!(err.contains("symlink"), "{err}");
          let _ = std::fs::remove_dir_all(&base);
      }
-@@ -209,7 +231,7 @@ mod tests {
+@@ -239,7 +261,7 @@ mod tests {
          std::fs::create_dir(&root).unwrap();
          std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o770))
              .unwrap();
@@ -770,7 +779,7 @@ index 51fdaba..0629562 100644
          assert!(err.contains("writable by group or others"), "{err}");
          assert_eq!(mode(&root), 0o770, "left as it was");
          let _ = std::fs::remove_dir_all(&base);
-@@ -223,7 +245,7 @@ mod tests {
+@@ -253,7 +275,7 @@ mod tests {
          std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700))
              .unwrap();
          std::fs::write(root.join("tmp"), b"").unwrap();

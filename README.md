@@ -33,6 +33,7 @@ This repository holds no fork of the source. It holds:
 | `kekkai-syscall-view-statfs` | `--syscall-view` answers `statfs(2)`/`fstatfs(2)` (`df`) and the 32-bit/x32 `uname` |
 | `kekkai-claude-dir-dest` | `--claude-dir SRC:DEST`; no empty `DIR/claude` beside a given Claude folder |
 | `kekkai-macos-capabilities` | off Linux, `--help` omits the options that build refuses |
+| `kekkai-concurrent-launch` | launches at the same moment in one project share the `.ai-jail` placeholder instead of failing |
 | `kekkai-rename` | the binary, package, store and data directory become `kekkai` |
 
 The `ai-jail-*` patches are written against ai-jail and each is a candidate for an

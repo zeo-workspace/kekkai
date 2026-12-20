@@ -42,6 +42,11 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ### Fixed
 
+- **Launches at the same moment in one project** (an agent, its probes, notebook kernels) failed
+  on each other's files: `--state-root: cannot create ...: File exists`, and two errors about the
+  `.ai-jail` placeholder. `ai-jail-state-root` and the new patch `kekkai-concurrent-launch` accept
+  what the other launch made, after the same checks as before. Measured with 8 at once on a new
+  state root: 30 of 200 failed, now 0 of 392.
 - **`ai-jail-secret-scope`**: three end-to-end tests of `--secret`
   (`tests/phantom_secrets.rs`) failed since the patch landed, 3.9.0 included: they sent the
   placeholder in a header the scope refuses. Unseen because they need

@@ -45,6 +45,8 @@ kekkai-claude-dir-dest.patch
 # macOS (hub docs/ZEO-PLATFORMS-PROPOSAL.md P2): --help off Linux omits the options that build
 # refuses or ignores, so Zeo's --help probe stops passing them.
 kekkai-macos-capabilities.patch
+# Two launches at the same moment in one project no longer fail on each other's files.
+kekkai-concurrent-launch.patch
 
 # kekkai: the rename, always last.
 kekkai-rename.patch

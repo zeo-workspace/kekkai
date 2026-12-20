@@ -1,0 +1,162 @@
+Two launches at the same moment in one project no longer fail on each other's
+placeholder for the legacy .ai-jail file.
+
+Where that file is absent, a launch creates an empty one to mask, and removes
+it at the end. It checked first and created after, so a second launch in
+between ended in "Cannot create secure legacy config mask: File exists". And a
+launch that read the other's placeholder as legacy policy to migrate ended in
+"Cannot quarantine .ai-jail: No such file" when the other finished first. Zeo
+starts an agent, its probes and notebook kernels together in one project
+(round 0.64.0), and `--state-root` had the same defect (fixed in
+ai-jail-state-root.patch).
+
+An existing placeholder is now shared, as it already was when it existed
+before the check, and only its creator removes it; a name that vanished again
+is tried again, 16 times at most; a dangling symlink is still refused. A
+legacy file already gone when it is to be removed counts as removed.
+
+Measured on 2026-12-19, 8 launches at once on a new state root: 30 of 200
+failed before both fixes, 0 of 392 after.
+
+Written against ai-jail (no dependency on kekkai-rename), so it can go
+upstream as is.
+
+diff --git a/src/config_store.rs b/src/config_store.rs
+index bb9ec76..650c00e 100644
+--- a/src/config_store.rs
++++ b/src/config_store.rs
+@@ -162,18 +162,36 @@ impl LegacyMaskPlaceholder {
+ 
+     fn prepare_with(
+         paths: &StorePaths,
+-        open: impl FnOnce(&Path) -> std::io::Result<File>,
++        mut open: impl FnMut(&Path) -> std::io::Result<File>,
+     ) -> Result<Self, String> {
++        /// How many times another launch may take the name and drop it again.
++        const ATTEMPTS: usize = 16;
+         let path = paths.canonical_project.join(".ai-jail");
++        let present = || Self {
++            path: None,
++            dev: 0,
++            ino: 0,
++            mountable: true,
++        };
+         if !paths.project.is_file() || path.exists() {
+-            return Ok(Self {
+-                path: None,
+-                dev: 0,
+-                ino: 0,
+-                mountable: true,
+-            });
++            return Ok(present());
++        }
++        // Another launch in this project may create its own placeholder, or
++        // remove it, between the check above and the creation here. One that
++        // is there serves this launch too, as it would have above; a dangling
++        // symlink never "exists", so it still ends in the error.
++        let mut opened = open(&path);
++        for _ in 1..ATTEMPTS {
++            match &opened {
++                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
++                _ => break,
++            }
++            if path.exists() {
++                return Ok(present());
++            }
++            opened = open(&path);
+         }
+-        let file = match open(&path) {
++        let file = match opened {
+             Ok(file) => file,
+             // A read-only project cannot contain the legacy file, and
+             // bwrap cannot create the mountpoint the mask needs. Skipping
+@@ -2455,11 +2473,14 @@ fn quarantine_remove(path: &Path, expected: &LegacyFile) -> Result<(), String> {
+         )
+     };
+     if rc != 0 {
+-        return Err(format!(
+-            "Cannot quarantine {}: {}",
+-            path.display(),
+-            std::io::Error::last_os_error()
+-        ));
++        let error = std::io::Error::last_os_error();
++        // Already gone, which is what this function is for: the file read as
++        // legacy policy was another launch's empty mask placeholder, removed
++        // when that launch ended.
++        if error.kind() == std::io::ErrorKind::NotFound {
++            return Ok(());
++        }
++        return Err(format!("Cannot quarantine {}: {error}", path.display()));
+     }
+     let quarantined_path = parent.join(&quarantine_name);
+     sync_file(&dir).map_err(|e| recovery_error(e, &quarantined_path))?;
+@@ -3324,6 +3345,69 @@ mod tests {
+         let _ = fs::remove_dir_all(base);
+     }
+ 
++    #[test]
++    fn placeholder_prepare_shares_the_one_a_concurrent_launch_made() {
++        let base = canonical_temp_dir()
++            .join(format!("ai-jail-placeholder-race-{}", std::process::id()));
++        let _ = fs::remove_dir_all(&base);
++        let project = base.join("project");
++        fs::create_dir_all(&project).unwrap();
++        let paths =
++            store_paths_at(&project, &base.join("store"), &base.join("home"));
++        fs::create_dir_all(paths.project.parent().unwrap()).unwrap();
++        fs::write(&paths.project, "").unwrap();
++        let mask = project.join(".ai-jail");
++        let taken = || std::io::Error::from(std::io::ErrorKind::AlreadyExists);
++
++        // The other launch's file is used, and is not this launch's to remove.
++        let shared = LegacyMaskPlaceholder::prepare_with(&paths, |path| {
++            fs::write(path, "").unwrap();
++            Err(taken())
++        })
++        .unwrap();
++        assert!(shared.legacy_mask_mountable());
++        drop(shared);
++        assert!(mask.exists());
++        fs::remove_file(&mask).unwrap();
++
++        // Gone again before it was looked at: this launch makes its own.
++        let mut calls = 0;
++        let own = LegacyMaskPlaceholder::prepare_with(&paths, |path| {
++            calls += 1;
++            if calls == 1 {
++                Err(taken())
++            } else {
++                File::create_new(path)
++            }
++        })
++        .unwrap();
++        assert!(mask.exists());
++        drop(own);
++        assert!(!mask.exists());
++
++        // A dangling symlink is nobody's placeholder: refused, not followed.
++        std::os::unix::fs::symlink(base.join("nowhere"), &mask).unwrap();
++        let error = LegacyMaskPlaceholder::prepare(&paths).err().unwrap();
++        assert!(error.contains("Cannot create"), "{error}");
++        assert!(!base.join("nowhere").exists());
++        let _ = fs::remove_dir_all(base);
++    }
++
++    #[test]
++    fn quarantine_accepts_a_source_that_is_already_gone() {
++        let base = canonical_temp_dir()
++            .join(format!("ai-jail-quarantine-gone-{}", std::process::id()));
++        let _ = fs::remove_dir_all(&base);
++        fs::create_dir_all(&base).unwrap();
++        let path = base.join(".ai-jail");
++        fs::write(&path, "").unwrap();
++        let source = read_legacy_regular(&path).unwrap().unwrap();
++        fs::remove_file(&path).unwrap();
++        quarantine_remove(&path, &source).unwrap();
++        assert_eq!(fs::read_dir(&base).unwrap().count(), 0);
++        let _ = fs::remove_dir_all(base);
++    }
++
+     #[test]
+     fn project_document_round_trip_marks_onboarding_complete() {
+         let base = canonical_temp_dir()
