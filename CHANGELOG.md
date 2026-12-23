@@ -7,7 +7,10 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
-To be packaged as `sys-apps/kekkai-3.10.0-r1` (tag `v3.10.0-r1`): the pin stays ai-jail v3.10.0.
+## [3.10.0-r1] — 2026-12-23
+
+Packaged as `sys-apps/kekkai-3.10.0-r1`. The ebuild fetches the series as the release asset
+`kekkai-3.10.0-r1-patches.tar.xz` of the tag `v3.10.0-r1`. The pin stays ai-jail v3.10.0.
 
 ### Added
 
