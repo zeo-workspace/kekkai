@@ -27,6 +27,31 @@ To be packaged as `sys-apps/kekkai-3.10.0-r1` (tag `v3.10.0-r1`): the pin stays 
   - `status`, `--dry-run`, the effective-access review (OPEN) and the audit log show it. Linux
     only; `--help` leaves it out elsewhere.
 
+### Fixed
+
+- **Tests only**: the suite failed now and then, nine tests at a time. Upstream's test of the
+  `--ssh` plan moves `TMPDIR` for the whole process into a folder it then deletes, and the tests
+  of `ai-jail-state-root` and `kekkai-claude-dir-dest` that run beside it made their folders in
+  there. They hold the environment lock now while they read `TMPDIR`.
+
+### Evidence
+
+- On the build host (12 cores, 2026-12-23): fmt and clippy `-D warnings` clean, with and without
+  `test-hooks`; the suite 2161 passed without them and 2212 with them. Only the two
+  `signals::tests` that fail in 3.10.0 too failed. The new tests ran 20 times over, no failure.
+  With the guards of `kekkai-forward-host` taken out, 30 tests fail.
+- In real jails, on the desktop: `forward_host` 7 passed (and 20 times over), `port_forward` 11,
+  `port_publish` 7, none skipped. From inside, the port of `--forward-host` answered; the host's
+  own address, its port on `127.0.0.1` and the machine's loopback did not.
+- The test fix: the nine failures came in 1 of 40 runs of 3.10.0's series, in 5 of 40 with
+  `kekkai-forward-host` and in 0 of 40 with the fix. The two modules alone: 200 of 200, 198 of
+  200 and 0 of 200. Left as it is: upstream's
+  `unanswered_prompt_is_closed_with_sigint_not_killed` gives a script 300 ms and failed in 4 of
+  those 120 runs, 3.10.0's series included.
+- `verify.sh` 20/20, the series rebuilds the tested tree byte for byte, `selftest.sh` 34/34,
+  `check-sync.sh` clean on an archive built from a scratch tag. No dependency changed.
+- Not run: macOS, and the package's Portage phases.
+
 ## [3.10.0] — 2026-12-19
 
 Packaged as `sys-apps/kekkai-3.10.0`. The ebuild fetches the series as the release asset

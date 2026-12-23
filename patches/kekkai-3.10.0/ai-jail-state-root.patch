@@ -23,6 +23,12 @@ Two launches creating the same root at the same moment both succeed
 same checks as any existing one -- no symlink, owned by the caller, writable
 by nobody else. Before, the second ended in "File exists".
 
+Its tests hold ENV_LOCK while they read TMPDIR (2026-12-23; tests only).
+Upstream's test of the --ssh plan moves TMPDIR for the whole process, into a
+folder it then deletes, and these tests run right beside it. When one of them
+made its folder in there, the plan test ended in "Directory not empty", and
+the lock it held took every later test that needs the lock with it.
+
 diff --git a/README.md b/README.md
 index c9d1234..e692920 100644
 --- a/README.md
@@ -493,10 +499,10 @@ index dc5b211..0eb3677 100644
  
 diff --git a/src/state_root.rs b/src/state_root.rs
 new file mode 100644
-index 0000000..364a5bd
+index 0000000..240dfb4
 --- /dev/null
 +++ b/src/state_root.rs
-@@ -0,0 +1,260 @@
+@@ -0,0 +1,265 @@
 +//! `--state-root DIR`: the sandbox's own home, `/tmp` and Claude config on disk.
 +//!
 +//! Without it the sandbox's `$HOME` and `/tmp` are tmpfs mounts: RAM-backed,
@@ -639,7 +645,12 @@ index 0000000..364a5bd
 +    use super::*;
 +    use std::os::unix::fs::PermissionsExt;
 +
++    /// Holds the lock while it reads TMPDIR: the test of the --ssh plan
++    /// moves that for the whole process, into a folder it then deletes.
 +    fn scratch(name: &str) -> PathBuf {
++        let _env = crate::test_utils::ENV_LOCK
++            .lock()
++            .unwrap_or_else(|e| e.into_inner());
 +        let dir = std::env::temp_dir()
 +            .join(format!("ai-jail-state-root-{}-{name}", std::process::id()));
 +        let _ = std::fs::remove_dir_all(&dir);
