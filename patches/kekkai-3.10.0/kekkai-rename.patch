@@ -82,7 +82,7 @@ index eb84a6f..14c3ca1 100644
  repository = "https://github.com/akitaonrails/ai-jail"
  readme = "README.md"
 diff --git a/README.md b/README.md
-index b49ca32..b5463ad 100644
+index c09bf51..41125a8 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,5 +1,13 @@
@@ -250,7 +250,7 @@ index 09aaccb..67ede61 100644
    Token class: OPEN · USER-ASSERTED · PERSISTENT
  ✓ AJ-FORGE-REMOVE-001 Forge access removed for this project
 diff --git a/src/audit.rs b/src/audit.rs
-index 7cbd115..1b6e5a6 100644
+index 4e59af7..d61e893 100644
 --- a/src/audit.rs
 +++ b/src/audit.rs
 @@ -3,7 +3,7 @@
@@ -271,7 +271,7 @@ index 7cbd115..1b6e5a6 100644
          parent = match open_entry(
              &parent,
              name,
-@@ -473,7 +473,7 @@ fn open_log_for_append(home: &Path) -> std::io::Result<std::fs::File> {
+@@ -476,7 +476,7 @@ fn open_log_for_append(home: &Path) -> std::io::Result<std::fs::File> {
  
      let mut parent = open_home(home)?;
      validate_directory(&parent)?;
@@ -280,7 +280,7 @@ index 7cbd115..1b6e5a6 100644
          parent = open_or_create_directory(&parent, name)?;
      }
      // Keep the dedicated audit directory private using its pinned fd.
-@@ -541,7 +541,7 @@ impl AuditLog {
+@@ -544,7 +544,7 @@ impl AuditLog {
      /// Security failures disable logging with a security warning; ordinary I/O
      /// failures remain best-effort.
      pub(crate) fn open(home: &Path) -> Option<std::sync::Arc<AuditLog>> {
@@ -289,7 +289,7 @@ index 7cbd115..1b6e5a6 100644
          let file = match open_log_for_append(home) {
              Ok(file) => file,
              Err(error) => {
-@@ -829,7 +829,7 @@ mod tests {
+@@ -835,7 +835,7 @@ mod tests {
      }
  
      fn log_path(home: &Path) -> PathBuf {
@@ -298,7 +298,7 @@ index 7cbd115..1b6e5a6 100644
      }
  
      #[test]
-@@ -873,7 +873,7 @@ mod tests {
+@@ -879,7 +879,7 @@ mod tests {
          let home = test_home("dir-symlink");
          let target = test_home("dir-symlink-target");
          std::fs::create_dir_all(home.join(".local/share")).unwrap();
@@ -307,7 +307,7 @@ index 7cbd115..1b6e5a6 100644
              .unwrap();
          assert!(AuditLog::open(&home).is_none());
          // Nothing was written through the link.
-@@ -887,7 +887,7 @@ mod tests {
+@@ -893,7 +893,7 @@ mod tests {
          let home = test_home("file-symlink");
          let outside = test_home("file-symlink-outside").join("victim");
          std::fs::write(&outside, b"").unwrap();
@@ -337,7 +337,7 @@ index 1d41f33..0710a4d 100644
      protected!("crush", XdgConfig, "crush"),
      protected!("jcode", XdgConfig, "jcode"),
 diff --git a/src/cli.rs b/src/cli.rs
-index cc74bb2..87b9e66 100644
+index 0bb1319..0cd4a09 100644
 --- a/src/cli.rs
 +++ b/src/cli.rs
 @@ -3,10 +3,11 @@ use std::path::PathBuf;
@@ -363,7 +363,7 @@ index cc74bb2..87b9e66 100644
                                      (default: off; repository policy cannot enable)
      --audit-show                   Show the local audit log and exit
      --audit-verify                 Verify the audit log's hash chain and exit
-@@ -1103,7 +1104,7 @@ pub fn parse_from(mut parser: lexopt::Parser) -> Result<CliArgs, String> {
+@@ -1122,7 +1123,7 @@ pub fn parse_from(mut parser: lexopt::Parser) -> Result<CliArgs, String> {
                  std::process::exit(0);
              }
              Short('V') | Long("version") => {
@@ -548,10 +548,10 @@ index 0000000..7a11b2e
 +    }
 +}
 diff --git a/src/config.rs b/src/config.rs
-index 0b3fcb2..564ef2e 100644
+index 9340ad6..df18ebd 100644
 --- a/src/config.rs
 +++ b/src/config.rs
-@@ -488,7 +488,7 @@ pub struct Config {
+@@ -496,7 +496,7 @@ pub struct Config {
      /// `.ai-jail` may only disable it, never enable it.
      #[serde(default, skip_serializing_if = "Option::is_none")]
      pub update_check: Option<bool>,
@@ -560,7 +560,7 @@ index 0b3fcb2..564ef2e 100644
      /// (phase 5 of docs/connect-proxy-plan.md). Enabling writes a host
      /// file, so the untrusted project `.ai-jail` may only disable it,
      /// never enable it.
-@@ -11355,7 +11355,7 @@ mod profile_merge_tests {
+@@ -11512,7 +11512,7 @@ mod profile_merge_tests {
      }
  
      /// Write a trusted global config where v3.3.0 keeps it — a fresh
@@ -569,7 +569,7 @@ index 0b3fcb2..564ef2e 100644
      /// (temp root, config path).
      fn global_file(body: &str) -> (PathBuf, PathBuf) {
          use std::os::unix::fs::PermissionsExt;
-@@ -11364,7 +11364,7 @@ mod profile_merge_tests {
+@@ -11521,7 +11521,7 @@ mod profile_merge_tests {
              std::process::id(),
              NEXT.fetch_add(1, Ordering::Relaxed)
          ));
@@ -578,7 +578,7 @@ index 0b3fcb2..564ef2e 100644
          std::fs::create_dir_all(&store).unwrap();
          std::fs::set_permissions(
              &store,
-@@ -11734,7 +11734,7 @@ mod profile_save_tests {
+@@ -11891,7 +11891,7 @@ mod profile_save_tests {
      static NEXT: AtomicUsize = AtomicUsize::new(0);
  
      /// A private temp root with `home/`, `project/` and an owner-only
@@ -587,7 +587,7 @@ index 0b3fcb2..564ef2e 100644
      /// build for it (built by hand: no process environment is touched).
      struct Fixture {
          root: PathBuf,
-@@ -11755,7 +11755,7 @@ mod profile_save_tests {
+@@ -11912,7 +11912,7 @@ mod profile_save_tests {
              ));
              let home = root.join("home");
              let project = root.join("project");
@@ -596,7 +596,7 @@ index 0b3fcb2..564ef2e 100644
              for dir in [&home, &project, &store] {
                  std::fs::create_dir_all(dir).unwrap();
              }
-@@ -11965,7 +11965,7 @@ mod profile_trust_tests {
+@@ -12122,7 +12122,7 @@ mod profile_trust_tests {
              std::process::id(),
              NEXT.fetch_add(1, Ordering::Relaxed)
          ));
@@ -605,7 +605,7 @@ index 0b3fcb2..564ef2e 100644
          std::fs::create_dir_all(&store).unwrap();
          std::fs::set_permissions(
              &store,
-@@ -12252,7 +12252,7 @@ mod profile_review_regression_tests {
+@@ -12409,7 +12409,7 @@ mod profile_review_regression_tests {
          let inside = cwd.join("src").display().to_string();
          let root = std::env::temp_dir()
              .join(format!("aj-profile-review-{}", std::process::id()));
@@ -614,7 +614,7 @@ index 0b3fcb2..564ef2e 100644
          std::fs::create_dir_all(&store).unwrap();
          let path = store.join("config.toml");
          std::fs::write(
-@@ -12302,7 +12302,7 @@ mod profile_review_regression_tests {
+@@ -12459,7 +12459,7 @@ mod profile_review_regression_tests {
  // a table. And the effective-access review of a launch that selects no
  // profile carries no named-profile line at all, so it
  // reads as it did before profiles existed. Fixtures are the trusted global
@@ -623,7 +623,7 @@ index 0b3fcb2..564ef2e 100644
  // test temp dir, loaded through `load_global_for_command_from_path`, as a
  // launch loads it.
  #[cfg(test)]
-@@ -12335,7 +12335,7 @@ mod profile_stray_key_tests {
+@@ -12492,7 +12492,7 @@ mod profile_stray_key_tests {
      ) -> Result<(Config, Option<ProfileReport>), String> {
          use std::os::unix::fs::PermissionsExt;
          let root = scratch_root();
@@ -632,7 +632,7 @@ index 0b3fcb2..564ef2e 100644
          std::fs::create_dir_all(&store).unwrap();
          std::fs::set_permissions(
              &store,
-@@ -12491,7 +12491,7 @@ mod profile_stray_key_tests {
+@@ -12648,7 +12648,7 @@ mod profile_stray_key_tests {
  // "is a array". The wording "is of type {}" is grammatical for every
  // type name, so these tests pin it on both refusals: the top-level
  // `profiles` key, and one entry under `[profiles]`. Fixtures are the
@@ -641,7 +641,7 @@ index 0b3fcb2..564ef2e 100644
  // 0600) under the test temp dir, loaded as a launch loads it.
  #[cfg(test)]
  mod profile_type_word_tests {
-@@ -12521,7 +12521,7 @@ mod profile_type_word_tests {
+@@ -12678,7 +12678,7 @@ mod profile_type_word_tests {
      fn refusal(body: &str) -> String {
          use std::os::unix::fs::PermissionsExt;
          let root = scratch_root();
@@ -651,7 +651,7 @@ index 0b3fcb2..564ef2e 100644
          std::fs::set_permissions(
              &store,
 diff --git a/src/config_store.rs b/src/config_store.rs
-index 650c00e..1d869ba 100644
+index 89a4e5f..82c4972 100644
 --- a/src/config_store.rs
 +++ b/src/config_store.rs
 @@ -267,8 +267,17 @@ pub(crate) fn xdg_config_home() -> Result<PathBuf, String> {
@@ -744,7 +744,7 @@ index 8867aa1..e7d81de 100644
          assert_eq!(
              &argv[sep + 1..],
 diff --git a/src/main.rs b/src/main.rs
-index 6961df3..8bdef73 100644
+index 5306165..1c36454 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -8,6 +8,7 @@ mod cli;
@@ -755,7 +755,7 @@ index 6961df3..8bdef73 100644
  mod config;
  mod config_store;
  mod egress_log;
-@@ -723,7 +724,7 @@ fn claude_dir_launch_warning(
+@@ -725,7 +726,7 @@ fn claude_dir_launch_warning(
  
  fn run_audit_verify(cli: &cli::CliArgs) -> Result<i32, String> {
      let home = audit_home().ok_or("HOME is not set or empty")?;
@@ -764,7 +764,7 @@ index 6961df3..8bdef73 100644
      let Some(file) = audit::open_history(&home)
          .map_err(|e| format!("Cannot read {}: {e}", path.display()))?
      else {
-@@ -1772,7 +1773,7 @@ fn run(
+@@ -1775,7 +1776,7 @@ fn run(
      let internal_quiet = internal_mode_inherits_quiet(
          cli.landlock_exec,
          cli.proxy_bridge.is_some() || cli.publish_bridge.is_some(),
@@ -773,7 +773,7 @@ index 6961df3..8bdef73 100644
      );
      if internal_quiet {
          output::set_quiet(true);
-@@ -4958,7 +4959,7 @@ mod tests {
+@@ -4970,7 +4971,7 @@ mod tests {
          );
          assert_eq!(
              error_exit_code(
@@ -783,10 +783,10 @@ index 6961df3..8bdef73 100644
              ),
              crate::integration::EXIT_BACKEND_UNAVAILABLE
 diff --git a/src/proxy.rs b/src/proxy.rs
-index 504a702..23d1c3f 100644
+index f767078..d4c0a1d 100644
 --- a/src/proxy.rs
 +++ b/src/proxy.rs
-@@ -3948,7 +3948,7 @@ mod tests {
+@@ -3969,7 +3969,7 @@ mod tests {
          drop(proxy);
  
          let content = std::fs::read_to_string(
@@ -795,7 +795,7 @@ index 504a702..23d1c3f 100644
          )
          .unwrap();
          let records: Vec<serde_json::Value> = content
-@@ -3991,7 +3991,7 @@ mod tests {
+@@ -4012,7 +4012,7 @@ mod tests {
          drop(proxy);
  
          let content = std::fs::read_to_string(
@@ -804,7 +804,7 @@ index 504a702..23d1c3f 100644
          )
          .unwrap();
          let record: serde_json::Value =
-@@ -4551,7 +4551,7 @@ mod tests {
+@@ -4572,7 +4572,7 @@ mod tests {
          // The audit record shows exactly one substitution -- KEY_A's
          // placeholder in Authorization -- not two.
          let content = std::fs::read_to_string(
@@ -813,7 +813,7 @@ index 504a702..23d1c3f 100644
          )
          .unwrap();
          let record: serde_json::Value =
-@@ -5542,7 +5542,7 @@ mod tests {
+@@ -5563,7 +5563,7 @@ mod tests {
              std::thread::sleep(Duration::from_millis(20));
          }
          let content = std::fs::read_to_string(
@@ -836,10 +836,10 @@ index fc103a8..a19645c 100644
                  }
                  Ok(true)
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 9e70a1a..15f40f4 100644
+index 8e7a0dd..52d624b 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
-@@ -7030,7 +7030,7 @@ mod tests {
+@@ -7090,7 +7090,7 @@ mod tests {
      }
  
      /// `--browser=soft` must produce a persistent rw bind at the
@@ -848,7 +848,7 @@ index 9e70a1a..15f40f4 100644
      /// and the dir must be created on disk so bwrap's bind has
      /// something to point at.
      #[test]
-@@ -7054,7 +7054,7 @@ mod tests {
+@@ -7114,7 +7114,7 @@ mod tests {
              false,
          );
  
@@ -857,7 +857,7 @@ index 9e70a1a..15f40f4 100644
          let bind_present = mounts.iter().any(|m| matches!(
              m,
              Mount::Bind { src, dest } if src == &expected && dest == &expected
-@@ -7101,7 +7101,7 @@ mod tests {
+@@ -7161,7 +7161,7 @@ mod tests {
          )
          .unwrap();
  
@@ -866,7 +866,7 @@ index 9e70a1a..15f40f4 100644
          assert!(
              output.contains(&state.display().to_string()),
              "dry run should still show the profile bind: {output}"
-@@ -8592,7 +8592,7 @@ mod tests {
+@@ -8652,7 +8652,7 @@ mod tests {
          )
          .unwrap();
  
@@ -875,7 +875,7 @@ index 9e70a1a..15f40f4 100644
          assert!(state.is_dir());
          assert!(args.windows(3).any(|w| {
              w[0] == "--bind"
-@@ -11313,7 +11313,7 @@ nameserver 8.8.8.8
+@@ -11373,7 +11373,7 @@ nameserver 8.8.8.8
          std::fs::write(&lock, "").unwrap();
          let _data = EnvVarGuard::set("MISE_DATA_DIR", &data);
          let _xdg = EnvVarGuard::set("XDG_DATA_HOME", root.join("share"));
@@ -885,7 +885,7 @@ index 9e70a1a..15f40f4 100644
              SandboxGuard::test_with_hosts(PathBuf::from("/tmp/test-hosts"));
          let project = PathBuf::from("/home/user/project");
 diff --git a/src/sandbox/mod.rs b/src/sandbox/mod.rs
-index 815c93d..8bc06f8 100644
+index 750aed3..6ed0a89 100644
 --- a/src/sandbox/mod.rs
 +++ b/src/sandbox/mod.rs
 @@ -543,6 +543,13 @@ pub(crate) fn effective_mask_patterns(
@@ -962,7 +962,7 @@ index 815c93d..8bc06f8 100644
                                  .join(browser)
                          })
                          .join("cache")
-@@ -3031,7 +3040,7 @@ mod tests {
+@@ -3032,7 +3041,7 @@ mod tests {
          let cmd = build_launch_command(&cfg);
          let state = browser_state_dir(&cfg).unwrap();
  
@@ -1490,6 +1490,31 @@ index 16863e4..a20eb24 100644
      let forges = store.join("forges");
      let credentials = store.join("credentials");
      std::fs::create_dir_all(&forges).unwrap();
+diff --git a/tests/forward_host.rs b/tests/forward_host.rs
+index a9163dc..9e4f165 100644
+--- a/tests/forward_host.rs
++++ b/tests/forward_host.rs
+@@ -76,17 +76,17 @@ impl Tree {
+             "ai-jail-forward-host-{name}.{}",
+             std::process::id()
+         ));
+-        for dir in ["home", "project", "xdg/ai-jail"] {
++        for dir in ["home", "project", "xdg/kekkai"] {
+             std::fs::create_dir_all(root.join(dir)).unwrap();
+         }
+-        let store = root.join("xdg/ai-jail");
++        let store = root.join("xdg/kekkai");
+         std::fs::set_permissions(store, std::fs::Permissions::from_mode(0o700))
+             .unwrap();
+         Self { root }
+     }
+ 
+     fn write_global(&self, text: &str) {
+-        let path = self.root.join("xdg/ai-jail/config.toml");
++        let path = self.root.join("xdg/kekkai/config.toml");
+         std::fs::write(&path, text).unwrap();
+         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+             .unwrap();
 diff --git a/tests/interface_profile.rs b/tests/interface_profile.rs
 index ee7a311..fa17cee 100644
 --- a/tests/interface_profile.rs

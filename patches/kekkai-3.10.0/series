@@ -47,6 +47,9 @@ kekkai-claude-dir-dest.patch
 kekkai-macos-capabilities.patch
 # Two launches at the same moment in one project no longer fail on each other's files.
 kekkai-concurrent-launch.patch
+# One port of one host of the network on the jail's loopback (--forward-host), for programs
+# that do not use the egress proxy (Zeo 0.67.0).
+kekkai-forward-host.patch
 
 # kekkai: the rename, always last.
 kekkai-rename.patch

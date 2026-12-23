@@ -1,0 +1,2752 @@
+--forward-host LISTEN=HOST:PORT: one port of the jail's own loopback leads to
+one port of one host of the network, private addresses included. For programs
+that do not use the egress proxy, such as a database client.
+
+--allow-private-host opens an internal host to programs that use the proxy.
+psql, redis-cli and most database drivers dial the address themselves, the
+jail has no route, and they end in "Network is unreachable" (measured with
+kekkai 3.10.0 on 2026-12-23, for a host the grant named). The list of private
+hosts Zeo 0.66.0 brought (0550) is therefore no use to them.
+
+The jail gets one loopback port, not a route. The relay is --forward-port's
+(PortForward, its Unix socket, its bridge inside) with another way to dial at
+the host end, so the private network namespace stays, an entry has the same
+256 connections at once and the same rules for its port, and it works with the
+network off, with filtered egress and under --lockdown. The jail is told
+LISTEN and nothing else: the wrapper's arguments can be read inside.
+
+What an entry opens (src/forward_host.rs):
+  - one port of one host: both ports are written out, and a wildcard, a range,
+    a network or a user part is refused, as are the short, octal and
+    hexadecimal IPv4 forms getaddrinfo would read as an address;
+  - a name is resolved outside, once per connection, and the answers that pass
+    the check are dialled as they are, so a DNS record that changes cannot get
+    past it;
+  - public, private, ULA and CGNAT answers are dialled, this machine's own
+    address on the network among them, as for --allow-private-host. Loopback,
+    link-local, multicast, unspecified, broadcast and cloud metadata answers
+    never are, the metadata addresses outside 169.254.0.0/16 included;
+  - an address written in the entry itself is meant, loopback, IPv4 link-local
+    and metadata included. `localhost` is refused, with a pointer to
+    --forward-port.
+
+forward_hosts is a trusted key: the global config with its [commands.*] and
+[profiles.*], and the command line. A project file can only take entries away,
+and none is ever saved into one. Refused at launch: --network, a LISTEN that
+--forward-port, --publish-port or another entry uses (the message names both),
+a LISTEN below 1024, and the proxy bridge's port.
+
+Decided here:
+  - two targets for one LISTEN are an error, not "the last one wins": the
+    layers merge as a union, and neither target is the obvious one;
+  - Linux only. On macOS the jail shares the host's loopback, so LISTEN would
+    be a port of the host, open to every process there. --help leaves the
+    option out on macOS (kekkai-macos-capabilities.patch), so a caller that
+    reads --help to learn what the jail supports, as Zeo does, never passes it;
+  - whatever goes wrong outside, the program inside sees its connection
+    accepted and then closed, so the first failure of each entry is printed
+    outside with its reason, under --exec too; later ones need --verbose;
+  - the audit record of a launch gets forward_hosts when there are any:
+    "network": "off" alone would say that the jail reached nothing.
+
+--dry-run names each target (the command below it has the port only), and
+status, the effective-access review (as OPEN) and the first-run screen's
+command preview show the entries.
+
+Tests: the entry's grammar; what a name may lead to, with a fake resolver and
+a dial that records every address; the contradictions; the layers (project
+file, profile, command table, command line); the wrapper's arguments, which
+must not hold the target; the relay over real sockets, 256 connections
+included; and with a real jail (tests/forward_host.rs) that LISTEN answers
+while the target's own address, its port and the host's loopback do not.
+
+Not done: TCP keepalive on the outer connection, and a name for the target
+inside the jail (a client that checks the certificate is given the server's
+name apart from the address, as the README shows).
+
+Written against ai-jail (it applies before kekkai-rename.patch).
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 6b55c8c..18f34f5 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -125,6 +125,14 @@ must durably verify its external destination before deleting the source.
+     must never permit loopback, link-local, metadata, multicast, or unspecified
+     addresses, and an untrusted project config must never grant or extend it.
+ 
++  - `--forward-host` / `forward_hosts` is a trusted-only, Linux-only relay from
++    one sandbox loopback port to one port of one host, private addresses
++    included. No ranges, wildcards, or omitted ports. Resolve a name outside at
++    each connection and dial only that answer set, never loopback, link-local,
++    metadata, multicast, or unspecified answers; such an address is reachable
++    only when the entry names it literally. The sandbox must not learn or
++    choose the target, and an untrusted project config must never add an entry.
++
+   - `--prompt-hosts` / `prompt_hosts` is a trusted-only, Linux-only interactive
+     exception for filtered egress. Project config must never enable it and
+     `--lockdown` must disable it. Resolve before prompting and dial only that
+@@ -208,7 +216,7 @@ The bwrap command mounts are order-dependent. The sequence in `sandbox/bwrap.rs`
+ 24. Mask overlays (`--mask` and the hidden legacy `.ai-jail` name)
+ 25. Deny overlays (`--deny-path`, mode-000 file/dir placeholders)
+ 26. Overlay storage hide (tmpfs over `<project>/.ai-jail-overlays`, last of the discovered groups)
+-27. Landlock wrapper self-mount and filtered-egress proxy socket (emitted after all discovered groups so the `/tmp` tmpfs already exists: ai-jail itself read-only at `/tmp/.ai-jail-landlock`, and in filtered mode a writable bind of the outer proxy's Unix socket to `/tmp/.ai-jail-proxy.sock` — only the socket file, never its temp dir — and one writable bind per `--forward-port` of its host-side Unix socket to `/tmp/.ai-jail-forward.<port>.sock`, then one per `--publish-port` to `/tmp/.ai-jail-publish.<port>.sock`)
++27. Landlock wrapper self-mount and filtered-egress proxy socket (emitted after all discovered groups so the `/tmp` tmpfs already exists: ai-jail itself read-only at `/tmp/.ai-jail-landlock`, and in filtered mode a writable bind of the outer proxy's Unix socket to `/tmp/.ai-jail-proxy.sock` — only the socket file, never its temp dir — and one writable bind per `--forward-port` or `--forward-host` of its host-side Unix socket to `/tmp/.ai-jail-forward.<port>.sock`, then one per `--publish-port` to `/tmp/.ai-jail-publish.<port>.sock`)
+ 
+ Changing this order can break the sandbox. The tmpfs for `$HOME` must come before the individual dotfile bind mounts. Overlay maps come after the home/dotfile mounts (so an overlay on a home path sits on top). User mounts and overlay maps whose destination sits **inside** the project directory are emitted after the project mount — bwrap gives the later mount precedence, so emitting them earlier lets the project bind silently shadow them (issue #83: `--map .git` stayed writable and in-project overlay writes hit the real files). Mask and deny overlays come after those so they still win. Overlay storage hide comes last among the discovered groups, after the project mount, so it masks the upper/work layers the project mount would otherwise expose. Group 27 is emitted programmatically at the end of `build`/`dry_run`, not discovered with the rest: all its members must sit on top of the `/tmp` tmpfs from group 1.
+ 
+diff --git a/README.md b/README.md
+index b49ca32..c09bf51 100644
+--- a/README.md
++++ b/README.md
+@@ -328,7 +328,10 @@ an allowed hostname. For a self-hosted service, use the trusted
+ 443 and 80 when the port is omitted, or only on the named port. For example,
+ `--allow-private-host llm.internal.example:8000` allows port 8000 for that host.
+ Loopback, link-local, multicast, unspecified, and cloud-metadata addresses stay
+-blocked. Repository policy cannot grant this access. See
++blocked. Repository policy cannot grant this access. A program that does not
++use the proxy, such as a database client, cannot use the grant either: see
++[`--forward-host`](#one-service-of-the-network---forward-host-listenhostport).
++See also
+ [Connect to a private endpoint](docs/USER_GUIDE.md#connect-to-a-private-endpoint).
+ 
+ On Linux, `--prompt-hosts` (or `prompt_hosts = true` in
+@@ -464,6 +467,57 @@ config can open a forward. The legacy `trust_project_config` exception applies
+ only during a pre-migration compatibility read. `--init` does not turn a
+ repository request into a grant.
+ 
++### One service of the network: `--forward-host LISTEN=HOST:PORT`
++
++`--allow-private-host` opens an internal host to programs that use the egress
++proxy. `psql`, `redis-cli` and most database drivers do not: they dial the
++address themselves, the sandbox has no route, and they stop at "Network is
++unreachable". For them, on Linux, ai-jail makes the connection outside and
++leaves its end on the sandbox's loopback:
++
++```bash
++ai-jail --forward-host 5432=db.lan:5432 claude
++```
++
++Inside, the database is now `127.0.0.1:5432`. The option is repeatable, or
++`forward_hosts = ["5432=db.lan:5432"]` in trusted global config. `LISTEN` is a
++port of the sandbox alone, so it may differ from `PORT` and never collides
++with a port of the host. The relay is the one of `--forward-port`: the private
++network namespace stays up, at most 256 connections per entry are open at
++once, `LISTEN` follows the same port rules, and it works with the network off,
++with filtered egress and under `--lockdown`. It carries TCP only. The agent
++cannot see or change where a port leads.
++
++An entry is one port of one host. Both ports are required, and wildcards,
++ranges and networks are refused at launch. Private, ULA, and carrier-grade NAT
++addresses are allowed: they are what the option is for. A name is resolved
++outside, at each connection, and an answer the entry did not ask for is never
++dialled: loopback, link-local, multicast, unspecified, and the metadata
++addresses of the known clouds. Naming such an address itself opens it
++(`8080=127.0.0.1:3000`); `localhost` is refused with a pointer to
++`--forward-port`. This machine's own address on the network counts as private,
++as it does for `--allow-private-host`. An IPv6 address needs brackets:
++`6379=[fd00::5]:6379`.
++
++When the connection cannot be made, the program inside sees it accepted and
++then closed. ai-jail prints the reason outside: the name was not found, its
++address is not allowed, or nothing answered. It does so once per entry, and
++every time with `--verbose`.
++
++A client that checks the server's certificate still has to be given the
++server's name, apart from the address:
++`psql "host=db.lan hostaddr=127.0.0.1 port=5432 sslmode=verify-full"`.
++
++Two entries with one `LISTEN`, or a `LISTEN` that `--forward-port` or
++`--publish-port` already uses, are refused with both named. So is
++`--network`, which reaches the host by itself: like `forward_ports`, a
++`forward_hosts` entry in the global config fails every launch that enables it.
++
++A forwarded service is trusted in full: there is no inspection and no record
++per connection, so the agent can do whatever the service accepts from this
++machine. The audit log lists the entries of each launch. Only the CLI and
++trusted global config can open a host; repository policy cannot.
++
+ ### Sandbox web UIs from the host: `--publish-port PORT`
+ 
+ The reverse of `--forward-port`, on Linux. A web UI or dev server started
+@@ -1331,6 +1385,7 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]
+ --env NAME[=VALUE]              forward or set an environment variable (repeatable)
+ --forward-port PORT             relay host 127.0.0.1:PORT into the sandbox (Linux and macOS, repeatable)
+ --allow-loopback-connect        OPEN: reach ALL host loopback services (macOS only; default off)
++--forward-host LISTEN=HOST:PORT  lead the sandbox's 127.0.0.1:LISTEN to one port of one host (Linux, repeatable)
+ --publish-port PORT             expose the sandbox's 127.0.0.1:PORT on the host's 127.0.0.1:PORT (Linux, repeatable)
+ --allow-private-host HOST[:PORT]
+                                allow private/ULA/CGNAT egress on ports 443 and 80 or the named port (repeatable)
+diff --git a/docs/CLI_TUI_PARITY.md b/docs/CLI_TUI_PARITY.md
+index fed16e4..d852300 100644
+--- a/docs/CLI_TUI_PARITY.md
++++ b/docs/CLI_TUI_PARITY.md
+@@ -76,7 +76,9 @@ or integration rather than saved sandbox authority.
+   `--prompt-hosts`, `--no-prompt-hosts`. Both host flags accept
+   `HOST[:PORT]`. The effective-access review and CLI preview preserve the
+   port in each entry.
+-- Port bridges: `--forward-port`, `--publish-port`
++- Port bridges: `--forward-port`, `--forward-host`, `--publish-port`. The
++  effective-access review marks each `--forward-host` entry OPEN and shows it
++  whole, and the CLI preview preserves saved entries.
+ - Whole-sandbox resource limits (tighten only): `--memory`, `--max-tasks`,
+   `--cpu-quota`
+ - Environment/secret sources: `--env-from-file`, `--secret`
+diff --git a/docs/SECURITY.md b/docs/SECURITY.md
+index 1bf4ebe..3d567c2 100644
+--- a/docs/SECURITY.md
++++ b/docs/SECURITY.md
+@@ -57,6 +57,7 @@ default, not an oversight.
+ | Docker                      | off                                              | off                                              | `--docker` is root-equivalent through the daemon.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+ | systemd user bus            | off                                              | n/a                                              | `--systemd-user` can ask the host user manager to run services.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+ | Host loopback forward       | off                                              | off                                              | `--forward-port PORT` exposes the host service on `127.0.0.1:PORT` (or `::1`) in full, under `--lockdown` too, with no allowlist, inspection or audit record; at most 256 relays at once on Linux; on macOS a Seatbelt outbound rule names the port instead of a relay. Under filtered egress, Linux always exempts loopback from the proxy environment because its isolated network namespace has no host services; macOS exempts loopback only when a forwarded port is present. Unforwarded host loopback ports stay closed.                                                                                                                                                                                                                                                                                                                                                            |
++| Network host forward        | off                                              | n/a                                              | `--forward-host LISTEN=HOST:PORT` (Linux) leads the sandbox's `127.0.0.1:LISTEN` to one port of one host in full, private, ULA and CGNAT addresses included, under `--lockdown` too, with no inspection or per-connection record; the audit record of the launch lists the entries. A name is resolved outside at each connection, and loopback, link-local, multicast, unspecified and known cloud-metadata answers are never dialled; naming such an address itself opens it. The host's own address on the network counts as private, as for `--allow-private-host`. No wildcard, range or omitted port, and at most 256 connections at once per entry. Trusted config or CLI only. Refused with `--network`, for a `LISTEN` below 1024, and on macOS.                                                                                                                                  |
+ | All host loopback services  | no effect                                        | off                                              | `--allow-loopback-connect` is an explicit **OPEN** macOS grant for outbound connections to ALL host loopback services and every port. It emits only a localhost-scoped Seatbelt rule and composes `NO_PROXY`/`no_proxy` so those connections bypass the filtered CONNECT proxy. Trusted config or CLI only; untrusted project policy cannot enable it, and `--lockdown` disables it. Prefer fixed-port `--forward-port PORT`. Linux accepts the field for portable config but does not widen access.                                                                                                                                                                                                                                                                                                                                                                                       |
+ | Sandbox loopback publish    | off                                              | n/a                                              | `--publish-port PORT` (Linux) listens on the host's `127.0.0.1:PORT`, never `0.0.0.0`, and relays each connection to the sandbox's own `127.0.0.1:PORT` (or `::1`): the jailed service is reachable by every process on the host's loopback, with no authentication added. The supervisor hands each accepted connection to the in-sandbox bridge over the mounted Unix socket, so the sandbox gains no outbound path (the bridge holding them is non-dumpable); at most 256 relays at once. Under `--lockdown` the service may bind that port only, and it joins the connect allow set like a forward. Refused with `--network`, for ports below 1024, and on macOS.                                                                                                                                                                                                                      |
+ | Dev toolchains              | first-run developer preset: on                   | no effect (Linux-only)                           | The raw CLI/config default is on, and the visible first-run developer preset selects it. Linux exposes read-only toolchain binaries (for example `~/.cargo/bin`, `~/.rustup`) and a jail-owned, read-write dependency cache separate from the host caches, plus filtered registry egress when no network posture is asserted. `--no-toolchains` and `--lockdown` disable it. The cache maps use alternate destinations, which macOS Seatbelt cannot express (issue #148).                                                                                                                                                                                                                                                                                                                                                                                                                  |
+@@ -69,7 +70,8 @@ default, not an oversight.
+ 
+ `--allow-private-host HOST[:PORT]` uses the same port rules as
+ `--allow-host`. The private-address exception applies to ports 443 and 80
+-when the port is omitted, or only to the named port.
++when the port is omitted, or only to the named port. It reaches programs that
++use the egress proxy; `--forward-host` is for the ones that do not.
+ 
+ `--display` does not imply X11: X11 needs `--x11`. `--browser` reuses an
+ isolated profile but still requires explicit `--network` and, on Linux,
+diff --git a/docs/TUI_DESIGN.md b/docs/TUI_DESIGN.md
+index 682bb4e..e19980b 100644
+--- a/docs/TUI_DESIGN.md
++++ b/docs/TUI_DESIGN.md
+@@ -125,6 +125,8 @@ The interface is dense, restrained, and optimized for careful review.
+   Saved model API hosts remain in the project policy for later launches.
+   The review and CLI preview preserve named ports on private-host entries.
+   A private-host entry without a port allows ports 443 and 80.
++  Saved `forward_hosts` entries are shown whole, as OPEN access, and clearing
++  them is part of the dialog that enables unrestricted network.
+ - Less common human-facing grants live in one `Additional capabilities`
+   screen. It shows only platform-relevant entries, never changes a preset, and
+   uses the same immediate ALLOWED toggles and explicit OPEN dialogs as the main
+diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
+index 8229244..c5c92f2 100644
+--- a/docs/USER_GUIDE.md
++++ b/docs/USER_GUIDE.md
+@@ -264,6 +264,29 @@ only that port for the entry, including for private addresses.
+ use `--egress-log PATH` and look for `port-not-allowed` to confirm that the
+ host matched and the requested port was outside the grant.
+ 
++The grant works for programs that use the egress proxy, as most HTTP clients
++do. A database client connects by itself and gets "Network is unreachable". On
++Linux, give it a port of the sandbox instead:
++
++```bash
++ai-jail --forward-host 5432=db.lan:5432 claude
++```
++
++Inside, connect to `127.0.0.1` on the first port, here 5432. ai-jail connects
++outside to the second port of the host you named, and to nothing else. To keep
++the grant, add it to your trusted global `config.toml`, for every command or
++under one:
++
++```toml
++[commands.claude]
++forward_hosts = ["5432=db.lan:5432"]
++```
++
++If the client reports that the server closed the connection, look at ai-jail's
++own output: it names the reason once per entry. A name that resolves to a
++loopback address, to a link-local one, or to a cloud's metadata service is
++refused; write the address itself if you mean it.
++
+ ## Directory browser
+ 
+ Choose `r` for read-only access or `w` for read/write access. The browser
+diff --git a/docs/config.example.toml b/docs/config.example.toml
+index 3893306..085d9db 100644
+--- a/docs/config.example.toml
++++ b/docs/config.example.toml
+@@ -30,6 +30,7 @@
+ # allow_private_hosts = ["llm.internal.example:8000"] # omit port for 443 and 80
+ # prompt_hosts = false         # Linux desktop approval for new destinations
+ # forward_ports = []           # host loopback services, specified by port
++# forward_hosts = ["5432=db.lan:5432"] # Linux, LISTEN=HOST:PORT for one service
+ # publish_ports = []           # Linux, publish jailed ports to host loopback
+ # allow_tcp_ports = []         # obsolete, nonempty lists are refused
+ 
+diff --git a/docs/onboarding-provenance.toml b/docs/onboarding-provenance.toml
+index 18d301b..f149bef 100644
+--- a/docs/onboarding-provenance.toml
++++ b/docs/onboarding-provenance.toml
+@@ -62,6 +62,26 @@ verified_by = [
+ ]
+ guide_sections = ["Connect to a private endpoint"]
+ 
++[[claim]]
++message_ids = []
++policy = "network.forward_host_scope"
++config_fields = ["forward_hosts"]
++cli_flags = ["--forward-host"]
++enforced_by = [
++  "src/forward_host.rs::parse",
++  "src/forward_host.rs::validate",
++  "src/forward_host.rs::ForwardHost::dial",
++]
++verified_by = [
++  "forward_host::tests::forward_host_refuses_what_is_not_one_port_of_one_host",
++  "forward_host::tests::forward_host_contradictions_hard_error",
++  "forward_host::tests::a_name_never_reaches_this_machine_link_local_or_metadata",
++  "forward_host::tests::only_the_allowed_answers_of_a_name_are_dialled",
++  "config::tests::project_forward_hosts_cannot_extend_baseline",
++  "onboarding::tests::forwarded_hosts_are_reviewed_as_open_access",
++]
++guide_sections = ["Connect to a private endpoint"]
++
+ [[claim]]
+ message_ids = ["AJ-ONB-001", "AJ-CHOICE-001", "AJ-GRANT-001"]
+ policy = "onboarding.disclosure"
+diff --git a/src/audit.rs b/src/audit.rs
+index 7cbd115..4e59af7 100644
+--- a/src/audit.rs
++++ b/src/audit.rs
+@@ -333,6 +333,9 @@ pub(crate) struct LaunchRecord<'a> {
+     pub command: &'a [String],
+     pub network_mode: &'static str,
+     pub allow_hosts: &'a [String],
++    /// `--forward-host` entries, omitted when empty. They cross the network
++    /// boundary whatever `network_mode` says, "off" included.
++    pub forward_hosts: &'a [String],
+     pub lockdown: bool,
+     pub agent_state: bool,
+     pub gpu: bool,
+@@ -663,6 +666,9 @@ pub(crate) fn launch_record(record: &LaunchRecord<'_>) -> serde_json::Value {
+     // Optional and additive: a reader of older records sees no new key,
+     // and existing keys are untouched.
+     if let Some(object) = value.as_object_mut() {
++        if !record.forward_hosts.is_empty() {
++            object.insert("forward_hosts".into(), record.forward_hosts.into());
++        }
+         if !record.rlimits.is_empty() {
+             let limits: Vec<serde_json::Value> = record
+                 .rlimits
+@@ -905,6 +911,7 @@ mod tests {
+             command: &["claude".to_string(), "--continue".to_string()],
+             network_mode: "filtered",
+             allow_hosts: &["api.anthropic.com".to_string()],
++            forward_hosts: &[],
+             lockdown: false,
+             agent_state: true,
+             gpu: false,
+@@ -965,6 +972,7 @@ mod tests {
+             command: &[],
+             network_mode: "off",
+             allow_hosts: &[],
++            forward_hosts: &[],
+             lockdown: false,
+             agent_state: false,
+             gpu: false,
+@@ -1011,6 +1019,43 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn launch_record_adds_forward_hosts_only_when_present() {
++        let hosts = ["5432=db.lan:5432".to_string()];
++        let record = |forward_hosts| {
++            launch_record(&LaunchRecord {
++                command: &[],
++                network_mode: "off",
++                allow_hosts: &[],
++                forward_hosts,
++                lockdown: false,
++                agent_state: false,
++                gpu: false,
++                display: false,
++                audio: false,
++                kvm: false,
++                browser_profile: None,
++                project_config: false,
++                project_trusted: false,
++                project_source: "none",
++                project_grants: false,
++                project_constraints: false,
++                global_config: false,
++                profile: None,
++                exit_code: 0,
++                duration: std::time::Duration::ZERO,
++                rlimits: &[],
++                cpus: None,
++                limits: None,
++                cgroup: None,
++            })
++        };
++        assert!(record(&[]).get("forward_hosts").is_none());
++        let new = record(&hosts);
++        assert_eq!(new["forward_hosts"][0], "5432=db.lan:5432");
++        assert_eq!(new["network"], "off");
++    }
++
+     #[test]
+     fn launch_record_adds_profile_only_when_selected() {
+         use crate::config::{ProfileReport, Widening};
+@@ -1018,6 +1063,7 @@ mod tests {
+             command: &[],
+             network_mode: "off",
+             allow_hosts: &[],
++            forward_hosts: &[],
+             lockdown: false,
+             agent_state: false,
+             gpu: false,
+diff --git a/src/cli.rs b/src/cli.rs
+index cc74bb2..0bb1319 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -221,6 +221,15 @@ OPTIONS:
+     --forward-port <PORT>          Expose the host's 127.0.0.1:PORT on the sandbox's own
+                                    loopback (repeatable; cannot combine with --network;
+                                    the service behind PORT is reachable in full)
++    --forward-host <LISTEN=HOST:PORT>
++                                   Lead the sandbox's own 127.0.0.1:LISTEN to PORT of HOST,
++                                   private addresses included, for programs that do not use
++                                   the egress proxy, such as a database client.
++                                   (Linux; repeatable; trusted config/CLI only; cannot
++                                   combine with --network)
++                                   HOST is resolved outside at each connection. Loopback,
++                                   link-local, and metadata stay blocked unless HOST is
++                                   that exact address.
+     --publish-port <PORT>          Expose the sandbox's own 127.0.0.1:PORT on the host's
+                                    127.0.0.1:PORT (Linux; repeatable; cannot combine with
+                                    --network; every host process on loopback can reach it)
+@@ -268,8 +277,9 @@ OPTIONS:
+ /// `--help` (Zeo does) never passes one: refused, it would fail the launch;
+ /// ignored, it would show a control that does nothing. Each is refused
+ /// (`--state-root`, the four limits, the `--mask-host` family,
+-/// `--egress-log`, `--publish-port`) or ignored (`--hostname`, as Seatbelt
+-/// shares the host's name) on macOS. The parser still accepts them all.
++/// `--egress-log`, `--publish-port`, `--forward-host`) or ignored
++/// (`--hostname`, as Seatbelt shares the host's name) on macOS. The parser
++/// still accepts them all.
+ const LINUX_ONLY_HELP_OPTIONS: &[&str] = &[
+     "--state-root",
+     "--memory",
+@@ -284,6 +294,7 @@ const LINUX_ONLY_HELP_OPTIONS: &[&str] = &[
+     "--hostname",
+     "--egress-log",
+     "--publish-port",
++    "--forward-host",
+ ];
+ 
+ /// `--help` for this platform: [`HELP`] on Linux, and without the entries
+@@ -377,6 +388,8 @@ pub struct CliArgs {
+     pub allow_hosts: Vec<String>,
+     pub allow_private_hosts: Vec<String>,
+     pub forward_ports: Vec<u16>,
++    /// `--forward-host`, validated and normalized at parse time.
++    pub forward_hosts: Vec<String>,
+     pub publish_ports: Vec<u16>,
+     pub claude_dir: Option<PathBuf>,
+     pub state_root: Option<PathBuf>,
+@@ -691,6 +704,12 @@ pub fn parse_from(mut parser: lexopt::Parser) -> Result<CliArgs, String> {
+                     .map_err(|_| format!("invalid port number: {port_text}"))?;
+                 args.forward_ports.push(port);
+             }
++            Long("forward-host") => {
++                let val = parser.value().map_err(|e| e.to_string())?;
++                let entry = val.to_string_lossy();
++                let forward = crate::forward_host::parse(&entry)?;
++                args.forward_hosts.push(forward.to_string());
++            }
+             Long("publish-port") => {
+                 let val = parser.value().map_err(|e| e.to_string())?;
+                 let port_text = val.to_string_lossy();
+@@ -1466,6 +1485,7 @@ const SANDBOX_LONG_FLAGS: &[&str] = &[
+     "--agent-state",
+     "--no-agent-state",
+     "--forward-port",
++    "--forward-host",
+     "--publish-port",
+     "--teardown-report",
+     "--inherit-env",
+@@ -3042,6 +3062,38 @@ mod tests {
+         assert!(parse_test(&["bash", "--", "--forward-port", "49374"]).is_ok());
+     }
+ 
++    #[test]
++    fn parse_forward_host_repeatable_and_normalized() {
++        let args = parse_test(&[
++            "--forward-host",
++            "5432=DB.lan:5432",
++            "--forward-host=6379=[FD00::5]:6379",
++            "psql",
++        ])
++        .unwrap();
++        assert_eq!(
++            args.forward_hosts,
++            ["5432=db.lan:5432", "6379=[fd00::5]:6379"]
++        );
++        assert!(args.forward_ports.is_empty());
++        assert_eq!(args.command, vec!["psql"]);
++    }
++
++    #[test]
++    fn parse_forward_host_invalid() {
++        for entry in ["5432", "db.lan:5432", "80=db.lan:80", "5432=*:5432"] {
++            let error =
++                parse_test(&["--forward-host", entry, "bash"]).unwrap_err();
++            assert!(error.contains("--forward-host"), "{error}");
++        }
++        assert!(parse_test(&["--forward-host"]).is_err());
++        assert!(
++            parse_test(&["bash", "--forward-host", "5432=db.lan:5432"])
++                .is_err(),
++            "after the command it would reach the child"
++        );
++    }
++
+     #[test]
+     fn parse_publish_port_repeatable() {
+         let args = parse_test(&[
+@@ -4298,4 +4350,12 @@ mod platform_help_tests {
+         );
+         assert!(help.lines().count() < HELP.lines().count());
+     }
++
++    /// Named apart from the list above, which cannot miss an entry of its
++    /// own: a caller finds out from `--help` whether the option can be used.
++    #[test]
++    fn forward_host_is_listed_where_it_works() {
++        assert!(lists(&help_for(true), "--forward-host"));
++        assert!(!lists(&help_for(false), "--forward-host"));
++    }
+ }
+diff --git a/src/config.rs b/src/config.rs
+index 0b3fcb2..9340ad6 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -430,6 +430,14 @@ pub struct Config {
+     /// the untrusted project `.ai-jail` may only shrink this list.
+     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+     pub forward_ports: Vec<u16>,
++    /// `LISTEN=HOST:PORT` entries (`5432=db.lan:5432`): one port of one
++    /// host, private addresses included, on the sandbox's own loopback
++    /// (Linux), for programs that cannot use the egress proxy. See
++    /// `forward_host.rs` for what a name may resolve to. Trusted
++    /// capability: the untrusted project `.ai-jail` may only shrink this
++    /// list.
++    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    pub forward_hosts: Vec<String>,
+     /// Sandbox loopback ports exposed on the host's 127.0.0.1 (Linux),
+     /// the reverse of `forward_ports`: a jailed service becomes reachable
+     /// from every process on the host's loopback. Trusted capability:
+@@ -1079,6 +1087,9 @@ impl Config {
+     pub fn forward_ports(&self) -> &[u16] {
+         &self.forward_ports
+     }
++    pub fn forward_hosts(&self) -> &[String] {
++        &self.forward_hosts
++    }
+     pub fn publish_ports(&self) -> &[u16] {
+         &self.publish_ports
+     }
+@@ -2444,6 +2455,8 @@ fn merge_trusted(global: Config, local: Config) -> Config {
+     c.forward_ports.extend(local.forward_ports);
+     c.forward_ports.sort_unstable();
+     c.forward_ports.dedup();
++    c.forward_hosts.extend(local.forward_hosts);
++    dedup_strings(&mut c.forward_hosts);
+     c.publish_ports.extend(local.publish_ports);
+     c.publish_ports.sort_unstable();
+     c.publish_ports.dedup();
+@@ -3138,6 +3151,22 @@ pub(crate) fn merge_layer_report(
+             format!("{layer} forward_ports ignored: {}", granted.join(", "));
+         warnings.push(Refusal::new("forward_ports", granted, text));
+     }
++    let dropped_forward_hosts: Vec<_> = local
++        .forward_hosts
++        .into_iter()
++        .filter(|entry| !c.forward_hosts.contains(entry))
++        .collect();
++    if !dropped_forward_hosts.is_empty() {
++        let text = format!(
++            "{layer} forward_hosts ignored: {}",
++            dropped_forward_hosts.join(", ")
++        );
++        warnings.push(Refusal::new(
++            "forward_hosts",
++            dropped_forward_hosts,
++            text,
++        ));
++    }
+     // Publishing is shrink-only too: a project cannot expose a jailed
+     // service on the host's loopback.
+     let dropped_publishes: Vec<_> = local
+@@ -3754,6 +3783,11 @@ pub fn merge(cli: &CliArgs, existing: Config) -> Config {
+     config.forward_ports.sort_unstable();
+     config.forward_ports.dedup();
+ 
++    config
++        .forward_hosts
++        .extend(cli.forward_hosts.iter().cloned());
++    dedup_strings(&mut config.forward_hosts);
++
+     config
+         .publish_ports
+         .extend(cli.publish_ports.iter().copied());
+@@ -3842,6 +3876,7 @@ pub fn project_config_for_init(
+ /// and published ports also tend to change from one launch to the next.
+ fn drop_launch_only_fields(to_save: &mut Config) {
+     to_save.forward_ports.clear();
++    to_save.forward_hosts.clear();
+     to_save.publish_ports.clear();
+     to_save.allow_private_hosts.clear();
+ }
+@@ -4125,6 +4160,7 @@ fn print_network_mode(config: &Config) {
+             .join(", ");
+         output::status_header("  Forward ports", &joined);
+     }
++    print_string_list("  Forward hosts", &config.forward_hosts);
+     if !config.publish_ports.is_empty() {
+         let joined = config
+             .publish_ports
+@@ -6244,6 +6280,7 @@ no_gpu = true
+             allow_hosts: vec!["api.anthropic.com".into()],
+             allow_private_hosts: vec!["git.internal.example".into()],
+             forward_ports: vec![49374],
++            forward_hosts: vec!["5432=db.lan:5432".into()],
+             publish_ports: vec![4096],
+             claude_dir: None,
+             agent_state: Some(true),
+@@ -6307,6 +6344,7 @@ no_gpu = true
+             config.allow_private_hosts
+         );
+         assert_eq!(deserialized.forward_ports, config.forward_ports);
++        assert_eq!(deserialized.forward_hosts, config.forward_hosts);
+         assert_eq!(deserialized.publish_ports, config.publish_ports);
+         assert_eq!(deserialized.claude_dir, config.claude_dir);
+         assert_eq!(deserialized.agent_state, config.agent_state);
+@@ -7766,6 +7804,24 @@ ro_maps = []
+         assert!(!toml::to_string(&config).unwrap().contains("publish_ports"));
+     }
+ 
++    #[test]
++    fn regression_v3_10_0_config_without_forward_hosts() {
++        // Configs written before forward_hosts existed must still parse,
++        // with nothing forwarded.
++        let toml = r#"
++command = ["claude"]
++allow_private_hosts = ["db.lan:5432"]
++forward_ports = [49374]
++rw_maps = []
++ro_maps = []
++"#;
++        let config: Config = toml::from_str(toml).unwrap();
++        assert!(config.forward_hosts().is_empty());
++        assert_eq!(config.allow_private_hosts(), ["db.lan:5432"]);
++        // And an empty list is never written back.
++        assert!(!toml::to_string(&config).unwrap().contains("forward_hosts"));
++    }
++
+     #[test]
+     fn regression_v3_3_0_global_without_profiles() {
+         // Global files written before [profiles] existed must parse to
+@@ -7913,11 +7969,13 @@ publish_ports = [4096]
+     fn trusted_launch_only_network_grants_are_never_saved_into_the_project() {
+         let cli = CliArgs {
+             forward_ports: vec![49374],
++            forward_hosts: vec!["5432=db.lan:5432".into()],
+             allow_private_hosts: vec!["git.internal.example".into()],
+             ..CliArgs::default()
+         };
+         let project = Config {
+             forward_ports: vec![5432],
++            forward_hosts: vec!["6379=cache.lan:6379".into()],
+             allow_private_hosts: vec!["registry.internal.example".into()],
+             ..Config::default()
+         };
+@@ -7927,10 +7985,12 @@ publish_ports = [4096]
+             Path::new("/project"),
+         );
+         assert!(auto.forward_ports.is_empty());
++        assert!(auto.forward_hosts.is_empty());
+         assert!(auto.allow_private_hosts.is_empty());
+         let init =
+             project_config_for_init(&cli, project, Path::new("/project"));
+         assert!(init.forward_ports.is_empty());
++        assert!(init.forward_hosts.is_empty());
+         assert!(init.allow_private_hosts.is_empty());
+     }
+ 
+@@ -7973,6 +8033,102 @@ publish_ports = [4096]
+         );
+     }
+ 
++    #[test]
++    fn project_forward_hosts_cannot_extend_baseline() {
++        let project = Config {
++            forward_hosts: vec![
++                "5432=db.lan:5432".into(),
++                "6379=cache.lan:6379".into(),
++                // The granted port, led somewhere else.
++                "5432=other.lan:5432".into(),
++            ],
++            ..Config::default()
++        };
++        let baseline = Config {
++            forward_hosts: vec!["5432=db.lan:5432".into()],
++            ..Config::default()
++        };
++        let (merged, warnings) = merge_with_global_report(
++            baseline,
++            project.clone(),
++            Path::new("/project"),
++        );
++        assert_eq!(merged.forward_hosts, ["5432=db.lan:5432"]);
++        assert!(warnings.iter().any(|w| {
++            w.text.contains("forward_hosts")
++                && w.text.contains("6379=cache.lan:6379")
++                && w.text.contains("5432=other.lan:5432")
++        }));
++
++        let (alone, warnings) = merge_with_global_report(
++            Config::default(),
++            project,
++            Path::new("/project"),
++        );
++        assert!(alone.forward_hosts.is_empty());
++        assert!(warnings.iter().any(|w| w.text.contains("forward_hosts")));
++    }
++
++    #[test]
++    fn trusted_layers_and_cli_union_forward_hosts() {
++        let trusted = merge_with_global(
++            Config {
++                forward_hosts: vec!["5432=db.lan:5432".into()],
++                ..Config::default()
++            },
++            Config {
++                forward_hosts: vec![
++                    "5432=db.lan:5432".into(),
++                    "6379=cache.lan:6379".into(),
++                ],
++                ..Config::default()
++            },
++        );
++        let cli = CliArgs {
++            forward_hosts: vec![
++                "6379=cache.lan:6379".into(),
++                "8025=mail.lan:8025".into(),
++            ],
++            ..CliArgs::default()
++        };
++        assert_eq!(
++            merge(&cli, trusted).forward_hosts,
++            [
++                "5432=db.lan:5432",
++                "6379=cache.lan:6379",
++                "8025=mail.lan:8025"
++            ]
++        );
++    }
++
++    #[test]
++    fn command_table_forward_hosts_apply_only_to_that_command() {
++        let toml = r#"
++forward_hosts = ["5432=db.lan:5432"]
++
++[commands.openchamber]
++forward_hosts = ["6379=cache.lan:6379"]
++"#;
++        let for_command = |name: &str| {
++            let cli = CliArgs {
++                command: vec![name.into()],
++                ..CliArgs::default()
++            };
++            global_config_for_command(
++                parse_global_toml(toml).unwrap(),
++                &cli,
++                &Config::default(),
++            )
++            .unwrap()
++            .forward_hosts
++        };
++        assert_eq!(
++            for_command("openchamber"),
++            ["5432=db.lan:5432", "6379=cache.lan:6379"]
++        );
++        assert_eq!(for_command("claude"), ["5432=db.lan:5432"]);
++    }
++
+     #[test]
+     fn regression_v3_7_1_config_without_protect_git_metadata() {
+         let toml = r#"
+@@ -9734,6 +9890,7 @@ hide_dotdirs = [".my_secrets"]
+             allow_hosts: vec![],
+             allow_private_hosts: vec![],
+             forward_ports: vec![],
++            forward_hosts: vec![],
+             publish_ports: vec![],
+             claude_dir: None,
+             agent_state: None,
+diff --git a/src/config_store.rs b/src/config_store.rs
+index 650c00e..89a4e5f 100644
+--- a/src/config_store.rs
++++ b/src/config_store.rs
+@@ -1723,6 +1723,7 @@ enum StaticRenderer {
+     Hosts,
+     PrivateHosts,
+     ForwardPorts,
++    ForwardHosts,
+     PublishPorts,
+     ClaudeDir,
+     EnvPass,
+@@ -1886,6 +1887,7 @@ const CONFIG_FIELD_POLICY: &[ConfigFieldPolicy] = &[
+     static_policy!("allow_hosts", Authority, Hosts),
+     static_policy!("allow_private_hosts", Authority, PrivateHosts),
+     static_policy!("forward_ports", Authority, ForwardPorts),
++    static_policy!("forward_hosts", Authority, ForwardHosts),
+     static_policy!("publish_ports", Authority, PublishPorts),
+     static_policy!("claude_dir", Authority, ClaudeDir),
+     directional_policy!("agent_state", AgentState, "agent-state"),
+@@ -2108,6 +2110,12 @@ fn render_static_authority(
+             .filter(|p| !baseline.forward_ports.contains(p))
+             .map(|p| format!("forward-port {p}"))
+             .collect(),
++        StaticRenderer::ForwardHosts => config
++            .forward_hosts
++            .iter()
++            .filter(|entry| !baseline.forward_hosts.contains(entry))
++            .map(|entry| format!("forward-host {entry}"))
++            .collect(),
+         StaticRenderer::PublishPorts => config
+             .publish_ports
+             .iter()
+@@ -2732,6 +2740,12 @@ mod tests {
+             ForwardPorts,
+             ["forward-port 8080"]
+         ),
++        expected_authority!(
++            "forward_hosts",
++            Authority,
++            ForwardHosts,
++            ["forward-host 5432=db.internal:5432"]
++        ),
+         expected_authority!(
+             "publish_ports",
+             Authority,
+@@ -2848,6 +2862,9 @@ mod tests {
+                 config.allow_private_hosts = vec!["db.internal".into()];
+             }
+             "forward_ports" => config.forward_ports = vec![8080],
++            "forward_hosts" => {
++                config.forward_hosts = vec!["5432=db.internal:5432".into()];
++            }
+             "publish_ports" => config.publish_ports = vec![9090],
+             "claude_dir" => config.claude_dir = Some("/outside/claude".into()),
+             "env_pass" => config.env_pass = vec!["TOKEN=top-secret".into()],
+diff --git a/src/forward_host.rs b/src/forward_host.rs
+new file mode 100644
+index 0000000..1af7394
+--- /dev/null
++++ b/src/forward_host.rs
+@@ -0,0 +1,413 @@
++//! `--forward-host LISTEN=HOST:PORT`: the sandbox's 127.0.0.1:LISTEN leads
++//! to PORT of HOST, private addresses included.
++//!
++//! `--allow-private-host` opens an internal host to programs that use the
++//! egress proxy. A database client does not, and the sandbox has no route
++//! of its own, so for it that grant ends in "Network is unreachable". This
++//! is the `--forward-port` relay with another address dialled at the host
++//! end: the agent gains one loopback port, not a network, and has no say in
++//! where the port leads.
++//!
++//! An entry names one port of one host. A name is resolved out here, at
++//! every connection, and only an answer the entry can mean is dialled: not
++//! loopback, not link-local, not a cloud's metadata service. An entry that
++//! names such an address itself opens it. This machine's own address on
++//! the network is a private address like any other, as it is for
++//! `--allow-private-host`.
++
++use std::collections::BTreeMap;
++use std::collections::btree_map::Entry;
++use std::fmt;
++#[cfg(any(target_os = "linux", test))]
++use std::io;
++use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
++#[cfg(target_os = "linux")]
++use std::net::{TcpStream, ToSocketAddrs};
++#[cfg(target_os = "linux")]
++use std::sync::atomic::{AtomicBool, Ordering};
++#[cfg(target_os = "linux")]
++use std::time::Duration;
++
++use crate::config::Config;
++use crate::proxy;
++#[cfg(target_os = "linux")]
++use crate::proxy::PortForward;
++
++/// The egress proxy's own limit on dialling a target.
++#[cfg(target_os = "linux")]
++const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
++
++/// Where clouds serve instance credentials outside 169.254.0.0/16. All but
++/// Azure's lie in ranges a name may otherwise reach (private, CGNAT), so
++/// no address class covers them. Collected from cloud-init's data sources
++/// and the providers' documentation; a provider missing here is reachable
++/// by a name that resolves to it.
++const METADATA_ADDRESSES: [IpAddr; 7] = [
++    // Alibaba Cloud
++    IpAddr::V4(Ipv4Addr::new(100, 100, 100, 200)),
++    // Azure (WireServer)
++    IpAddr::V4(Ipv4Addr::new(168, 63, 129, 16)),
++    // AWS
++    IpAddr::V6(Ipv6Addr::new(0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254)),
++    // Google Cloud
++    IpAddr::V6(Ipv6Addr::new(0xfd20, 0xce, 0, 0, 0, 0, 0, 0x254)),
++    // Oracle Cloud
++    IpAddr::V6(Ipv6Addr::new(0xfd00, 0xc1, 0, 0, 0, 0, 0xa9fe, 0xa9fe)),
++    // Akamai (Linode)
++    IpAddr::V6(Ipv6Addr::new(0xfd00, 0xa9fe, 0xa9fe, 0, 0, 0, 0, 1)),
++    // Scaleway
++    IpAddr::V6(Ipv6Addr::new(0xfd00, 0x42, 0, 0, 0, 0, 0, 0x42)),
++];
++
++/// One `LISTEN=HOST:PORT`, in the one spelling [`fmt::Display`] writes.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub(crate) struct ForwardHost {
++    listen: u16,
++    host: Host,
++    port: u16,
++}
++
++/// An address is meant literally; a name is only as good as whoever answers
++/// for it, so [`ForwardHost::dial`] checks what it resolves to.
++#[derive(Debug, Clone, PartialEq, Eq)]
++enum Host {
++    Address(IpAddr),
++    Name(String),
++}
++
++impl fmt::Display for ForwardHost {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        let ForwardHost { listen, host, port } = self;
++        match host {
++            Host::Address(ip) => {
++                write!(f, "{listen}={}", SocketAddr::new(*ip, *port))
++            }
++            Host::Name(name) => write!(f, "{listen}={name}:{port}"),
++        }
++    }
++}
++
++/// Read one entry, or say which part of it is not exact.
++pub(crate) fn parse(entry: &str) -> Result<ForwardHost, String> {
++    read(entry)
++        .map_err(|why| format!("invalid --forward-host {entry:?}: {why}"))
++}
++
++fn read(entry: &str) -> Result<ForwardHost, String> {
++    let (listen, target) = entry
++        .split_once('=')
++        .ok_or("write it as LISTEN=HOST:PORT, for example 5432=db.lan:5432")?;
++    let listen = parse_listen(listen)?;
++    let (host, port) = split_target(target)?;
++    let port =
++        parse_port(port).ok_or("one PORT of HOST is required, 1-65535")?;
++    let host = match host {
++        Text::Bracketed(ip) => Host::Address(one_host(ip.into())?),
++        Text::Plain(text) => match text.parse::<Ipv4Addr>() {
++            Ok(ip) => Host::Address(one_host(ip.into())?),
++            Err(_) => Host::Name(parse_name(text, listen, port)?),
++        },
++    };
++    Ok(ForwardHost { listen, host, port })
++}
++
++/// HOST as written: the brackets already settled that it is IPv6.
++enum Text<'a> {
++    Bracketed(Ipv6Addr),
++    Plain(&'a str),
++}
++
++fn split_target(target: &str) -> Result<(Text<'_>, &str), String> {
++    if let Some(rest) = target.strip_prefix('[') {
++        let (address, after) =
++            rest.split_once(']').ok_or("unclosed '[' in HOST")?;
++        let address = address
++            .parse()
++            .map_err(|_| "brackets hold an IPv6 address only")?;
++        // No ':' leaves an empty PORT, which the caller refuses.
++        let port = after.strip_prefix(':').unwrap_or_default();
++        return Ok((Text::Bracketed(address), port));
++    }
++    match target.rsplit_once(':') {
++        Some((host, _)) if host.contains(':') => {
++            Err("an IPv6 address needs brackets: [addr]:port".into())
++        }
++        Some((host, port)) => Ok((Text::Plain(host), port)),
++        None => Ok((Text::Plain(target), "")),
++    }
++}
++
++/// Digits only: `u16::from_str` alone also takes a leading `+`.
++fn parse_port(text: &str) -> Option<u16> {
++    if !text.bytes().all(|byte| byte.is_ascii_digit()) {
++        return None;
++    }
++    text.parse().ok().filter(|port| *port != 0)
++}
++
++/// The rules of `--forward-port`, whose bridge serves this port inside.
++fn parse_listen(text: &str) -> Result<u16, String> {
++    let port = parse_port(text)
++        .ok_or("LISTEN is one port of the sandbox, 1024-65535")?;
++    if port < 1024 {
++        return Err(format!(
++            "LISTEN {port}: ports below 1024 are not supported"
++        ));
++    }
++    if port == proxy::BRIDGE_PORT {
++        return Err(format!("LISTEN {port} is reserved for the proxy bridge"));
++    }
++    Ok(port)
++}
++
++/// An address that stands for exactly one host, IPv4-mapped forms
++/// unwrapped so every later check sees the address that is dialled.
++fn one_host(ip: IpAddr) -> Result<IpAddr, String> {
++    let ip = ip.to_canonical();
++    match (refused_class(&ip), ip) {
++        (
++            Some(
++                "unspecified address"
++                | "multicast address"
++                | "broadcast address"
++                | "v4-compatible address",
++            ),
++            _,
++        ) => Err("HOST must be the address of one host".into()),
++        (Some("link-local address"), IpAddr::V6(_)) => {
++            Err("an IPv6 link-local address needs an interface, which an \
++                 entry cannot name"
++                .into())
++        }
++        _ => Ok(ip),
++    }
++}
++
++/// An exact name: no wildcard, range, path or user part, and nothing the
++/// resolver would read as an address.
++fn parse_name(text: &str, listen: u16, port: u16) -> Result<String, String> {
++    let name = text.to_ascii_lowercase();
++    let labels = name.strip_suffix('.').unwrap_or(&name);
++    let is_label = |label: &str| {
++        (1..=63).contains(&label.len())
++            && label.bytes().all(|byte| {
++                byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
++            })
++    };
++    if labels.len() > 253 || !labels.split('.').all(is_label) {
++        return Err("HOST must be one exact name or address, with only \
++                    letters, digits, '-', '_' and dots"
++            .into());
++    }
++    // getaddrinfo takes short, octal and hexadecimal IPv4 forms: 127.1,
++    // 0177.0.0.1 and 2130706433 are all this machine.
++    let last = labels.rsplit('.').next().unwrap_or(labels);
++    let is_number = last.bytes().all(|byte| byte.is_ascii_digit())
++        || last.strip_prefix("0x").is_some_and(|digits| {
++            digits.bytes().all(|byte| byte.is_ascii_hexdigit())
++        });
++    if is_number {
++        return Err("HOST ends in a number but is not an IPv4 address: write \
++                    its four numbers, without leading zeros"
++            .into());
++    }
++    if labels == "localhost" || labels.ends_with(".localhost") {
++        return Err(format!(
++            "{labels} is this machine: use --forward-port {port}, or name \
++             the address, {listen}=127.0.0.1:{port}"
++        ));
++    }
++    Ok(name)
++}
++
++/// Every entry, sorted by LISTEN, repetitions dropped. The layers merge as
++/// a union (global config, profile, command line), so one LISTEN can arrive
++/// with two targets; neither is the obvious one, so neither is taken.
++pub(crate) fn parse_all(
++    entries: &[String],
++) -> Result<Vec<ForwardHost>, String> {
++    let mut by_listen = BTreeMap::new();
++    for entry in entries {
++        let forward = parse(entry)?;
++        match by_listen.entry(forward.listen) {
++            Entry::Vacant(slot) => {
++                slot.insert(forward);
++            }
++            Entry::Occupied(slot) if *slot.get() == forward => {}
++            Entry::Occupied(slot) => {
++                return Err(format!(
++                    "--forward-host {} and --forward-host {forward} cannot \
++                     be combined: both need the sandbox's 127.0.0.1:{}",
++                    slot.get(),
++                    forward.listen
++                ));
++            }
++        }
++    }
++    Ok(by_listen.into_values().collect())
++}
++
++/// `--forward-host` contradiction checks, fail-closed at launch.
++pub(crate) fn validate(config: &Config, linux: bool) -> Result<(), String> {
++    let forwards = parse_all(config.forward_hosts())?;
++    if forwards.is_empty() {
++        return Ok(());
++    }
++    if !linux {
++        return Err("--forward-host is supported on Linux only".into());
++    }
++    if config.network_enabled() {
++        return Err("--network and --forward-host are mutually exclusive: \
++                    with unrestricted network the host is already reachable"
++            .into());
++    }
++    for forward in &forwards {
++        for (flag, taken) in [
++            ("--forward-port", config.forward_ports()),
++            ("--publish-port", config.publish_ports()),
++        ] {
++            let port = forward.listen;
++            if taken.contains(&port) {
++                return Err(format!(
++                    "--forward-host {forward} and {flag} {port} cannot be \
++                     combined: both need the sandbox's 127.0.0.1:{port}"
++                ));
++            }
++        }
++    }
++    Ok(())
++}
++
++/// The sandbox's loopback ports that need a forward bridge: every
++/// `--forward-port` and every LISTEN. The wrapper inside is given these and
++/// nothing about where a LISTEN leads.
++#[cfg(target_os = "linux")]
++pub(crate) fn bridge_ports(config: &Config) -> Vec<u16> {
++    // An unreadable entry was refused at launch and opens nothing here.
++    let listens = config
++        .forward_hosts()
++        .iter()
++        .filter_map(|entry| parse(entry).ok().map(|forward| forward.listen));
++    let mut ports = config.forward_ports().to_vec();
++    ports.extend(listens);
++    ports.sort_unstable();
++    ports.dedup();
++    ports
++}
++
++/// The host-side end of every entry. Like the egress proxy, they have to
++/// outlive the child.
++#[cfg(target_os = "linux")]
++pub(crate) fn start_all(
++    config: &Config,
++    verbose: bool,
++) -> Result<Vec<PortForward>, String> {
++    parse_all(config.forward_hosts())?
++        .into_iter()
++        .map(|forward| {
++            let label = forward.to_string();
++            start(forward, verbose).map_err(|e| {
++                format!("Failed to start --forward-host {label}: {e}")
++            })
++        })
++        .collect()
++}
++
++/// The program inside sees its connection accepted, then closed, whatever
++/// the reason, so the first failure is always reported out here; the next
++/// ones could be a client that retries forever, and need `--verbose`.
++#[cfg(target_os = "linux")]
++fn start(forward: ForwardHost, verbose: bool) -> io::Result<PortForward> {
++    let reported = AtomicBool::new(false);
++    PortForward::start_with(forward.listen, move || {
++        let why = match forward.dial(resolve, connect) {
++            Ok(upstream) => return Some(upstream),
++            Err(why) => format!("--forward-host {forward}: {why}"),
++        };
++        if !reported.swap(true, Ordering::SeqCst) {
++            crate::output::security_warn(&why);
++        } else if verbose {
++            crate::output::verbose(&why);
++        }
++        None
++    })
++}
++
++#[cfg(target_os = "linux")]
++fn resolve(name: &str, port: u16) -> io::Result<Vec<IpAddr>> {
++    Ok((name, port)
++        .to_socket_addrs()?
++        .map(|address| address.ip())
++        .collect())
++}
++
++#[cfg(target_os = "linux")]
++fn connect(address: &SocketAddr) -> io::Result<TcpStream> {
++    let stream = TcpStream::connect_timeout(address, CONNECT_TIMEOUT)?;
++    // The relay hides the client's own TCP_NODELAY, and a query split over
++    // two writes would wait for the server's delayed ACK.
++    stream.set_nodelay(true)?;
++    Ok(stream)
++}
++
++#[cfg(any(target_os = "linux", test))]
++impl ForwardHost {
++    /// One connection to the target, or why there is none. The answers are
++    /// resolved once and the ones that pass the check are dialled as they
++    /// are: checking one answer and dialling another is how a changing DNS
++    /// record gets past a check.
++    fn dial<T>(
++        &self,
++        resolve: impl Fn(&str, u16) -> io::Result<Vec<IpAddr>>,
++        connect: impl Fn(&SocketAddr) -> io::Result<T>,
++    ) -> Result<T, String> {
++        let answers = match &self.host {
++            Host::Address(ip) => vec![*ip],
++            Host::Name(name) => resolve(name, self.port)
++                .map_err(|e| format!("cannot resolve the name: {e}"))?,
++        };
++        let named = matches!(self.host, Host::Address(_));
++        let mut refused = None;
++        let mut failed = None;
++        for ip in answers {
++            if let Some(class) = refused_class(&ip).filter(|_| !named) {
++                refused = Some(class);
++                continue;
++            }
++            match connect(&SocketAddr::new(ip, self.port)) {
++                Ok(connection) => return Ok(connection),
++                Err(e) => failed = Some(e),
++            }
++        }
++        Err(match (failed, refused) {
++            (Some(e), _) => format!("cannot connect: {e}"),
++            (None, Some(class)) => format!(
++                "the name resolves to an address it may not open ({class})"
++            ),
++            (None, None) => "the name has no address".into(),
++        })
++    }
++}
++
++/// The class of an address a name may not lead to; private and CGNAT
++/// ranges are what the option is for. Names a class, never the address, so
++/// it is safe to print.
++fn refused_class(ip: &IpAddr) -> Option<&'static str> {
++    let ip = ip.to_canonical();
++    if METADATA_ADDRESSES.contains(&ip) {
++        Some("cloud metadata address")
++    } else if ip == IpAddr::V4(Ipv4Addr::BROADCAST) {
++        Some("broadcast address")
++    } else if proxy::is_internal_class(&ip) {
++        None
++    } else {
++        proxy::denied_class(&ip)
++    }
++}
++
++#[cfg(all(test, target_os = "linux"))]
++#[path = "forward_host_relay_tests.rs"]
++mod relay_tests;
++#[cfg(test)]
++#[path = "forward_host_tests.rs"]
++mod tests;
+diff --git a/src/forward_host_relay_tests.rs b/src/forward_host_relay_tests.rs
+new file mode 100644
+index 0000000..73c6937
+--- /dev/null
++++ b/src/forward_host_relay_tests.rs
+@@ -0,0 +1,169 @@
++//! Real connections through the host-side end of a forward, to services
++//! on this machine's loopback.
++
++use std::io::{Read, Write};
++use std::net::TcpListener;
++use std::os::unix::net::UnixStream;
++use std::sync::Arc;
++use std::sync::atomic::AtomicUsize;
++use std::time::Instant;
++
++use super::*;
++use crate::proxy::MAX_FORWARD_CONNECTIONS;
++
++const PATIENCE: Duration = Duration::from_secs(20);
++
++fn config(entries: &[String]) -> Config {
++    Config {
++        forward_hosts: entries.to_vec(),
++        ..Config::default()
++    }
++}
++
++/// Start while no other test moves TMPDIR, where the sockets are made.
++fn started<T>(start: impl FnOnce() -> T) -> T {
++    let _env = crate::test_utils::ENV_LOCK
++        .lock()
++        .unwrap_or_else(std::sync::PoisonError::into_inner);
++    start()
++}
++
++fn client(forward: &PortForward) -> UnixStream {
++    let client = UnixStream::connect(forward.unix_path()).unwrap();
++    client.set_read_timeout(Some(PATIENCE)).unwrap();
++    client
++}
++
++/// Send `ping` through the forward; what comes back until the relay closes.
++fn ask(forward: &PortForward) -> String {
++    let mut client = client(forward);
++    let _ = client.write_all(b"ping");
++    let _ = client.shutdown(std::net::Shutdown::Write);
++    let mut reply = String::new();
++    let _ = client.read_to_string(&mut reply);
++    reply
++}
++
++fn eventually(what: &str, happened: impl Fn() -> bool) {
++    let start = Instant::now();
++    while !happened() {
++        assert!(start.elapsed() < PATIENCE, "never: {what}");
++        std::thread::sleep(Duration::from_millis(10));
++    }
++}
++
++/// A service that answers with its name; its port and how many connections
++/// it has had.
++fn service(name: &'static str) -> (u16, Arc<AtomicUsize>) {
++    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
++    let port = listener.local_addr().unwrap().port();
++    let accepted = Arc::new(AtomicUsize::new(0));
++    let count = Arc::clone(&accepted);
++    std::thread::spawn(move || {
++        for mut stream in listener.incoming().flatten() {
++            count.fetch_add(1, Ordering::SeqCst);
++            let mut request = String::new();
++            let _ = stream.read_to_string(&mut request);
++            let _ = stream.write_all(format!("{request}/{name}").as_bytes());
++        }
++    });
++    (port, accepted)
++}
++
++#[test]
++fn each_forward_relays_to_its_own_target() {
++    let (database, database_count) = service("database");
++    let (cache, _) = service("cache");
++    let config = config(&[
++        format!("6379=127.0.0.1:{cache}"),
++        format!("5432=127.0.0.1:{database}"),
++    ]);
++    let forwards = started(|| start_all(&config, false)).unwrap();
++    let ports: Vec<_> = forwards.iter().map(PortForward::port).collect();
++    assert_eq!(ports, [5432, 6379]);
++    assert_eq!(ask(&forwards[0]), "ping/database");
++    assert_eq!(ask(&forwards[1]), "ping/cache");
++    // One connection outside for each one inside.
++    assert_eq!(ask(&forwards[0]), "ping/database");
++    assert_eq!(database_count.load(Ordering::SeqCst), 2);
++
++    let sockets: Vec<_> = forwards
++        .iter()
++        .map(|forward| forward.unix_path().to_path_buf())
++        .collect();
++    assert!(sockets.iter().all(|path| path.exists()));
++    drop(forwards);
++    assert!(sockets.iter().all(|path| !path.exists()));
++}
++
++/// The real resolver and a real service: `localhost` stands for any name
++/// whose record points here, since an entry cannot spell it.
++#[test]
++fn a_name_that_resolves_to_this_machine_gets_no_connection() {
++    let (port, accepted) = service("private");
++    let named = ForwardHost {
++        listen: 5432,
++        host: Host::Name("localhost".into()),
++        port,
++    };
++    let forward = started(|| start(named, false)).unwrap();
++    assert_eq!(ask(&forward), "");
++    assert_eq!(ask(&forward), "");
++    assert_eq!(accepted.load(Ordering::SeqCst), 0);
++}
++
++#[test]
++fn a_forward_whose_service_is_down_closes_the_client() {
++    let unused = TcpListener::bind(("127.0.0.1", 0)).unwrap();
++    let port = unused.local_addr().unwrap().port();
++    drop(unused);
++    let config = config(&[format!("5432=127.0.0.1:{port}")]);
++    let forwards = started(|| start_all(&config, false)).unwrap();
++    assert_eq!(ask(&forwards[0]), "");
++}
++
++#[test]
++fn an_entry_that_cannot_be_read_starts_nothing() {
++    let config = config(&["5432=127.0.0.1:1".into(), "6379=cache.lan".into()]);
++    let error = start_all(&config, false).err().unwrap();
++    assert!(error.contains("6379=cache.lan"), "{error}");
++}
++
++/// The jail decides how many connections it opens, and each one costs the
++/// host a thread and descriptors. A dial that does not return holds its
++/// place as a relay does, without the four more descriptors of each relay:
++/// a soft limit of 1024 is common.
++#[test]
++fn a_forward_holds_a_limited_number_of_connections() {
++    const EXCESS: usize = 20;
++    let (release, held) = std::sync::mpsc::channel::<()>();
++    let held = std::sync::Mutex::new(held);
++    let dialled = Arc::new(AtomicUsize::new(0));
++    let count = Arc::clone(&dialled);
++    let dial = move || {
++        count.fetch_add(1, Ordering::SeqCst);
++        if let Ok(held) = held.lock() {
++            let _ = held.recv();
++        }
++        None
++    };
++    let forward = started(|| PortForward::start_with(5432, dial)).unwrap();
++    let mut clients: Vec<_> = (0..MAX_FORWARD_CONNECTIONS + EXCESS)
++        .map(|_| client(&forward))
++        .collect();
++    // Accepted in order, and no place is given back yet: the ones past the
++    // limit are exactly the last.
++    for excess in &mut clients[MAX_FORWARD_CONNECTIONS..] {
++        assert_eq!(excess.read(&mut [0]).unwrap(), 0);
++    }
++    eventually("every place is taken", || {
++        dialled.load(Ordering::SeqCst) >= MAX_FORWARD_CONNECTIONS
++    });
++    assert_eq!(dialled.load(Ordering::SeqCst), MAX_FORWARD_CONNECTIONS);
++
++    drop(release);
++    eventually("a finished connection gives its place back", || {
++        let _ = client(&forward).read(&mut [0]);
++        dialled.load(Ordering::SeqCst) > MAX_FORWARD_CONNECTIONS
++    });
++}
+diff --git a/src/forward_host_tests.rs b/src/forward_host_tests.rs
+new file mode 100644
+index 0000000..c877acf
+--- /dev/null
++++ b/src/forward_host_tests.rs
+@@ -0,0 +1,404 @@
++use std::cell::RefCell;
++
++use super::*;
++
++fn config(entries: &[&str]) -> Config {
++    Config {
++        forward_hosts: entries.iter().map(|e| (*e).to_string()).collect(),
++        ..Config::default()
++    }
++}
++
++fn ip(text: &str) -> IpAddr {
++    text.parse().unwrap()
++}
++
++#[test]
++fn forward_host_reads_a_name_an_ipv4_and_a_bracketed_ipv6() {
++    for entry in [
++        "5432=db.lan:5432",
++        "15432=10.0.5.7:5432",
++        "6379=[fd00::5]:6379",
++        "3306=db_1:3306",
++        "8443=nas.lan.:443",
++        "65535=a:1",
++        "1024=a:65535",
++    ] {
++        assert_eq!(parse(entry).unwrap().to_string(), entry);
++    }
++}
++
++/// Two spellings of one target are one entry: the merge of the layers and
++/// the "same port, two targets" refusal compare what is written here.
++#[test]
++fn forward_host_has_one_spelling_per_target() {
++    for (entry, expected) in [
++        ("5432=DB.Lan:5432", "5432=db.lan:5432"),
++        ("05432=db.lan:05432", "5432=db.lan:5432"),
++        ("6379=[FD00:0:0::5]:6379", "6379=[fd00::5]:6379"),
++        ("5432=[::ffff:10.0.5.7]:5432", "5432=10.0.5.7:5432"),
++    ] {
++        assert_eq!(parse(entry).unwrap().to_string(), expected);
++    }
++}
++
++#[test]
++fn forward_host_refuses_what_is_not_one_port_of_one_host() {
++    for (entry, why) in [
++        ("", "LISTEN=HOST:PORT"),
++        ("5432", "LISTEN=HOST:PORT"),
++        ("db.lan:5432", "LISTEN=HOST:PORT"),
++        ("5432=", "PORT"),
++        ("5432=db.lan", "PORT"),
++        ("5432=db.lan:", "PORT"),
++        ("5432=db.lan:0", "PORT"),
++        ("5432=db.lan:65536", "PORT"),
++        ("5432=db.lan:+5432", "PORT"),
++        ("5432=db.lan:5432-5440", "PORT"),
++        ("5432=db.lan:5432,5433", "PORT"),
++        ("5432=db.lan:*", "PORT"),
++        ("5432=10.0.0.0/8:5432", "one exact"),
++        ("5432=*.lan:5432", "one exact"),
++        ("5432=*:5432", "one exact"),
++        ("5432=:5432", "one exact"),
++        ("5432=db..lan:5432", "one exact"),
++        ("5432=.lan:5432", "one exact"),
++        ("5432=.:5432", "one exact"),
++        ("5432=db.lan :5432", "one exact"),
++        ("5432= db.lan:5432", "one exact"),
++        ("5432=user@db.lan:5432", "one exact"),
++        ("5432=dbé.lan:5432", "one exact"),
++        ("5432=db.lan\n:5432", "one exact"),
++        ("5432=a=b:5432", "one exact"),
++        ("5432=fd00::5:6379", "brackets"),
++        ("5432=fd00::5", "brackets"),
++        ("5432=[fd00::5]", "PORT"),
++        ("5432=[fd00::5]6379", "PORT"),
++        ("5432=[fd00::5:6379", "'['"),
++        ("5432=[db.lan]:5432", "IPv6"),
++        ("5432=[10.0.5.7]:5432", "IPv6"),
++        ("5432=[fe80::1%eth0]:5432", "IPv6"),
++    ] {
++        let error = parse(entry).expect_err(entry);
++        assert!(error.contains("--forward-host"), "{entry}: {error}");
++        assert!(error.contains(why), "{entry}: {error}");
++    }
++    let label = "a".repeat(64);
++    assert!(parse(&format!("5432={label}:5432")).is_err());
++    assert!(parse(&format!("5432={}:5432", &label[1..])).is_ok());
++    let long = vec!["a".repeat(49); 5].join(".");
++    assert_eq!(long.len(), 249);
++    assert!(parse(&format!("5432={long}.abc:5432")).is_ok());
++    assert!(parse(&format!("5432={long}.abcd:5432")).is_err());
++}
++
++#[test]
++fn forward_host_refuses_a_port_the_sandbox_cannot_listen_on() {
++    for (listen, why) in [
++        ("0", "LISTEN"),
++        ("", "LISTEN"),
++        ("+5432", "LISTEN"),
++        ("-1", "LISTEN"),
++        ("65536", "LISTEN"),
++        ("127.0.0.1:5432", "LISTEN"),
++        ("80", "below 1024"),
++        ("1023", "below 1024"),
++        ("15919", "reserved for the proxy bridge"),
++    ] {
++        let error = parse(&format!("{listen}=db.lan:5432")).unwrap_err();
++        assert!(error.contains(why), "{listen}: {error}");
++    }
++}
++
++/// `getaddrinfo` reads these as IPv4 addresses, so each would pass for a
++/// name here and dial this machine or a private address outside.
++#[test]
++fn forward_host_refuses_a_short_or_encoded_address() {
++    for host in [
++        "127.1",
++        "10.0.5",
++        "2130706433",
++        "0x7f000001",
++        "0x7f.1",
++        "0177.0.0.1",
++        "010.0.0.5",
++        "10.0.0.256",
++        "1.2.3.4.5",
++        "10.0.0.5.",
++    ] {
++        let error = parse(&format!("5432={host}:5432")).expect_err(host);
++        assert!(error.contains("four numbers"), "{host}: {error}");
++    }
++}
++
++#[test]
++fn forward_host_sends_localhost_to_the_options_that_mean_it() {
++    for host in ["localhost", "LOCALHOST", "localhost.", "db.localhost"] {
++        let error = parse(&format!("8080={host}:3000")).expect_err(host);
++        assert!(error.contains("--forward-port 3000"), "{host}: {error}");
++        assert!(error.contains("8080=127.0.0.1:3000"), "{host}: {error}");
++    }
++}
++
++#[test]
++fn forward_host_takes_a_special_address_named_exactly() {
++    for (host, class) in [
++        ("127.0.0.1", "loopback"),
++        ("127.0.0.53", "loopback"),
++        ("[::1]", "loopback"),
++        ("169.254.169.254", "metadata"),
++        ("169.254.10.20", "link-local"),
++        ("100.100.100.200", "metadata"),
++        ("[fd00:ec2::254]", "metadata"),
++        ("10.0.5.7", "private"),
++        ("100.64.0.9", "carrier-grade"),
++        ("192.0.2.10", "public"),
++    ] {
++        assert!(parse(&format!("8080={host}:80")).is_ok(), "{class} {host}");
++    }
++}
++
++#[test]
++fn forward_host_refuses_an_address_that_is_not_one_host() {
++    for (host, why) in [
++        ("0.0.0.0", "one host"),
++        ("[::]", "one host"),
++        ("[::ffff:0.0.0.0]", "one host"),
++        ("255.255.255.255", "one host"),
++        ("224.0.0.1", "one host"),
++        ("[ff02::1]", "one host"),
++        ("[::10.0.0.1]", "one host"),
++        ("[fe80::1]", "interface"),
++    ] {
++        let error = parse(&format!("8080={host}:80")).expect_err(host);
++        assert!(error.contains(why), "{host}: {error}");
++    }
++}
++
++#[test]
++fn forward_hosts_are_sorted_and_repetitions_dropped() {
++    let entries = config(&[
++        "6379=cache.lan:6379",
++        "5432=DB.lan:5432",
++        "5432=db.lan:5432",
++        "15432=db.lan:5432",
++    ])
++    .forward_hosts;
++    let parsed: Vec<_> = parse_all(&entries)
++        .unwrap()
++        .iter()
++        .map(ToString::to_string)
++        .collect();
++    assert_eq!(
++        parsed,
++        [
++            "5432=db.lan:5432",
++            "6379=cache.lan:6379",
++            "15432=db.lan:5432"
++        ]
++    );
++}
++
++#[test]
++fn forward_hosts_refuse_one_port_with_two_targets() {
++    let entries = config(&["5432=a.lan:5432", "5432=b.lan:5432"]).forward_hosts;
++    let error = parse_all(&entries).unwrap_err();
++    assert!(error.contains("5432=a.lan:5432"), "{error}");
++    assert!(error.contains("5432=b.lan:5432"), "{error}");
++    assert!(error.contains("127.0.0.1:5432"), "{error}");
++}
++
++#[test]
++fn forward_host_contradictions_hard_error() {
++    let good = config(&["5432=db.lan:5432"]);
++    assert_eq!(validate(&good, true), Ok(()));
++    assert_eq!(validate(&Config::default(), false), Ok(()));
++
++    let off_linux = validate(&good, false).unwrap_err();
++    assert!(off_linux.contains("Linux only"), "{off_linux}");
++
++    let bad = validate(&config(&["5432=db.lan"]), true).unwrap_err();
++    assert!(bad.contains("5432=db.lan"), "{bad}");
++
++    let open = Config {
++        network: Some(true),
++        ..good.clone()
++    };
++    let error = validate(&open, true).unwrap_err();
++    assert!(error.contains("--network and --forward-host"), "{error}");
++
++    let forwarded = Config {
++        forward_ports: vec![3000, 5432],
++        ..good.clone()
++    };
++    let error = validate(&forwarded, true).unwrap_err();
++    assert!(error.contains("--forward-port 5432"), "{error}");
++    assert!(error.contains("5432=db.lan:5432"), "{error}");
++    assert!(error.contains("127.0.0.1:5432"), "{error}");
++
++    let published = Config {
++        publish_ports: vec![5432],
++        ..good.clone()
++    };
++    let error = validate(&published, true).unwrap_err();
++    assert!(error.contains("--publish-port 5432"), "{error}");
++
++    // Off, filtered and lockdown launches all take it.
++    for config in [
++        Config {
++            network: Some(false),
++            ..good.clone()
++        },
++        Config {
++            allow_hosts: vec!["api.anthropic.com".into()],
++            forward_ports: vec![3000],
++            ..good.clone()
++        },
++        Config {
++            lockdown: Some(true),
++            ..good.clone()
++        },
++    ] {
++        assert_eq!(validate(&config, true), Ok(()));
++    }
++}
++
++/// What the jailed wrapper is told: ports to listen on, both kinds, never
++/// where one leads.
++#[test]
++fn bridge_ports_join_forwarded_ports_and_hosts() {
++    let config = Config {
++        forward_ports: vec![9222, 3000],
++        ..config(&["5432=db.lan:5433", "6379=10.0.5.7:6380"])
++    };
++    assert_eq!(bridge_ports(&config), [3000, 5432, 6379, 9222]);
++    assert!(bridge_ports(&Config::default()).is_empty());
++}
++
++/// Dial `entry` with fixed resolver answers; `up` are the addresses that
++/// accept. Returns the outcome and every address dialled, in order.
++fn dial_with(
++    entry: &str,
++    answers: Result<&[&str], &str>,
++    up: &[&str],
++) -> (Result<SocketAddr, String>, Vec<String>) {
++    let dialled = RefCell::new(Vec::new());
++    let outcome = parse(entry).unwrap().dial(
++        |_, _| match answers {
++            Ok(answers) => Ok(answers.iter().map(|a| ip(a)).collect()),
++            Err(why) => Err(io::Error::other(why.to_string())),
++        },
++        |address| {
++            dialled.borrow_mut().push(address.to_string());
++            if up.contains(&address.ip().to_string().as_str()) {
++                Ok(*address)
++            } else {
++                Err(io::Error::from(io::ErrorKind::ConnectionRefused))
++            }
++        },
++    );
++    (outcome, dialled.into_inner())
++}
++
++#[test]
++fn a_name_reaches_public_and_private_addresses() {
++    for answer in [
++        "192.0.2.10",
++        "10.0.5.7",
++        "172.16.0.9",
++        "192.168.1.20",
++        "100.64.0.9",
++        "2001:db8::7",
++        "fd12:3456::7",
++    ] {
++        let (outcome, dialled) =
++            dial_with("5432=db.lan:5433", Ok(&[answer]), &[answer]);
++        let expected = SocketAddr::new(ip(answer), 5433);
++        assert_eq!(outcome, Ok(expected));
++        assert_eq!(dialled, [expected.to_string()]);
++    }
++}
++
++/// A resolver, or whoever answers for the name, decides the address: none
++/// of these may follow from it.
++#[test]
++fn a_name_never_reaches_this_machine_link_local_or_metadata() {
++    for (answer, class) in [
++        ("127.0.0.1", "loopback"),
++        ("127.8.9.10", "loopback"),
++        ("::1", "loopback"),
++        ("::ffff:127.0.0.1", "loopback"),
++        ("0.0.0.0", "unspecified"),
++        ("::", "unspecified"),
++        ("::ffff:0.0.0.0", "unspecified"),
++        ("169.254.10.20", "link-local"),
++        ("fe80::1", "link-local"),
++        ("169.254.169.254", "metadata"),
++        ("::ffff:169.254.169.254", "metadata"),
++        ("100.100.100.200", "metadata"),
++        ("::ffff:100.100.100.200", "metadata"),
++        ("168.63.129.16", "metadata"),
++        ("fd00:ec2::254", "metadata"),
++        ("fd20:ce::254", "metadata"),
++        ("fd00:c1::a9fe:a9fe", "metadata"),
++        ("fd00:a9fe:a9fe::1", "metadata"),
++        ("fd00:42::42", "metadata"),
++        ("224.0.0.1", "multicast"),
++        ("ff02::1", "multicast"),
++        ("::10.0.0.1", "v4-compatible"),
++        ("255.255.255.255", "broadcast"),
++    ] {
++        let (outcome, dialled) =
++            dial_with("5432=db.lan:5432", Ok(&[answer]), &[answer]);
++        let error = outcome.expect_err(answer);
++        assert!(error.contains(class), "{answer}: {error}");
++        assert!(!error.contains(answer), "names the class only: {error}");
++        assert_eq!(dialled, [""; 0], "{answer} was dialled");
++    }
++}
++
++#[test]
++fn an_address_named_exactly_is_dialled_without_the_resolver() {
++    for (entry, address) in [
++        ("8080=127.0.0.1:3000", "127.0.0.1:3000"),
++        ("8080=[::1]:3000", "[::1]:3000"),
++        ("8080=169.254.169.254:80", "169.254.169.254:80"),
++        ("5432=10.0.5.7:5432", "10.0.5.7:5432"),
++    ] {
++        let up = address.parse::<SocketAddr>().unwrap().ip().to_string();
++        let (outcome, dialled) =
++            dial_with(entry, Err("must not resolve"), &[&up]);
++        assert_eq!(outcome.unwrap().to_string(), address);
++        assert_eq!(dialled, [address]);
++    }
++}
++
++#[test]
++fn only_the_allowed_answers_of_a_name_are_dialled() {
++    let (outcome, dialled) = dial_with(
++        "5432=db.lan:5432",
++        Ok(&["127.0.0.1", "10.0.5.7", "169.254.169.254", "10.0.5.8"]),
++        &["127.0.0.1", "169.254.169.254", "10.0.5.8"],
++    );
++    assert_eq!(outcome.unwrap().to_string(), "10.0.5.8:5432");
++    assert_eq!(dialled, ["10.0.5.7:5432", "10.0.5.8:5432"]);
++}
++
++/// The reason has to tell a stopped service from a refused address, or the
++/// operator looks for the fault on the wrong side.
++#[test]
++fn a_failed_connection_says_why() {
++    let entry = "5432=db.lan:5432";
++    let (down, _) = dial_with(entry, Ok(&["10.0.5.7", "127.0.0.1"]), &[]);
++    let down = down.unwrap_err();
++    assert!(down.contains("cannot connect"), "{down}");
++
++    let (unknown, _) = dial_with(entry, Err("no such name"), &[]);
++    let unknown = unknown.unwrap_err();
++    assert!(unknown.contains("cannot resolve"), "{unknown}");
++    assert!(unknown.contains("no such name"), "{unknown}");
++
++    let (empty, _) = dial_with(entry, Ok(&[]), &[]);
++    let empty = empty.unwrap_err();
++    assert!(empty.contains("no address"), "{empty}");
++}
+diff --git a/src/integration.rs b/src/integration.rs
+index c6b9a1b..661a8fe 100644
+--- a/src/integration.rs
++++ b/src/integration.rs
+@@ -231,6 +231,9 @@ impl StatusReport {
+         if !config.allow_private_hosts.is_empty() {
+             open.push("private_hosts".into());
+         }
++        if !config.forward_hosts.is_empty() {
++            open.push("forward_hosts".into());
++        }
+         if onboarding_complete && config.agent_state_enabled() {
+             allowed.push("agent_state".into());
+         } else {
+@@ -663,6 +666,7 @@ mod tests {
+     fn status_labels_private_hosts_and_full_credentials_as_open() {
+         let config = crate::config::Config {
+             allow_private_hosts: vec!["memory.example".into()],
++            forward_hosts: vec!["5432=db.example:5432".into()],
+             github: Some(true),
+             ..crate::config::Config::default()
+         };
+@@ -681,6 +685,7 @@ mod tests {
+         let json = serde_json::to_value(report).unwrap();
+         let open = json["grants"]["open"].as_array().unwrap();
+         assert!(open.iter().any(|grant| grant == "private_hosts"));
++        assert!(open.iter().any(|grant| grant == "forward_hosts"));
+         assert!(open.iter().any(|grant| grant == "full_github"));
+     }
+ 
+diff --git a/src/main.rs b/src/main.rs
+index 6961df3..5306165 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -13,6 +13,7 @@ mod config_store;
+ mod egress_log;
+ mod exit_reason;
+ mod forge_auth;
++mod forward_host;
+ mod fsutil;
+ mod github_auth;
+ mod integration;
+@@ -392,7 +393,8 @@ fn validate_network_flags(config: &config::Config) -> Result<(), String> {
+         return Err("--browser and --allow-host/--allow-private-host cannot be combined: browsers need real DNS and many domains".into());
+     }
+     validate_forward_ports(config)?;
+-    validate_publish_ports(config)
++    validate_publish_ports(config)?;
++    forward_host::validate(config, cfg!(target_os = "linux"))
+ }
+ 
+ /// Every limit the sandbox would run under, or why it cannot run: an
+@@ -1131,9 +1133,9 @@ pub(crate) fn finalize_launch_config_with_ssh(
+ ///
+ /// Only the launch harnesses' canonical `api_hosts` are stripped from the
+ /// project-grants layer — never custom `allow_hosts`, `allow_private_hosts`,
+-/// `secret_hosts`, `forward_ports`, `publish_ports`, global `allow_hosts`, or
+-/// CLI `--allow-host`. Every genuine contradiction still fails closed in
+-/// `validate_network_flags`.
++/// `secret_hosts`, `forward_ports`, `forward_hosts`, `publish_ports`, global
++/// `allow_hosts`, or CLI `--allow-host`. Every genuine contradiction still
++/// fails closed in `validate_network_flags`.
+ fn strip_redundant_onboarding_api_hosts(
+     grants: &mut config::Config,
+     global: &config::Config,
+@@ -1240,6 +1242,7 @@ fn build_noninteractive_onboarding_effective(
+     restrictions.allow_private_hosts.clear();
+     restrictions.allow_tcp_ports.clear();
+     restrictions.forward_ports.clear();
++    restrictions.forward_hosts.clear();
+     restrictions.publish_ports.clear();
+     restrictions.claude_dir = None;
+     restrictions.env_pass.clear();
+@@ -2653,7 +2656,7 @@ fn run(
+     // before the sandbox is built so bwrap can mount each socket. Like the
+     // proxy handle, they must outlive the child (dropping unlinks them).
+     #[cfg(target_os = "linux")]
+-    let port_forwards = config
++    let mut port_forwards = config
+         .forward_ports()
+         .iter()
+         .map(|&port| {
+@@ -2662,6 +2665,8 @@ fn run(
+             })
+         })
+         .collect::<Result<Vec<_>, _>>()?;
++    #[cfg(target_os = "linux")]
++    port_forwards.extend(forward_host::start_all(config, cli.verbose)?);
+     // Published ports (Linux): the host listens on 127.0.0.1:<port> from
+     // here on (a taken port is fatal) and connections wait in the backlog
+     // until the in-sandbox bridge connects to the mounted Unix socket.
+@@ -2736,6 +2741,10 @@ fn run(
+         if let Some(cpus) = &config.cpus {
+             output::dry_run_line(&format!("cpus={cpus}"));
+         }
++        // The command below shows the port only; where it leads is here.
++        for forward in forward_host::parse_all(config.forward_hosts())? {
++            output::dry_run_line(&format!("forward-host {forward}"));
++        }
+         if resource_limits.needs_scope() {
+             output::info(&format!(
+                 "Resource limits: {} (via systemd-run --user --scope {})",
+@@ -3152,6 +3161,7 @@ fn run(
+             command: &config.command,
+             network_mode: network,
+             allow_hosts: &audit_allow_hosts,
++            forward_hosts: config.forward_hosts(),
+             lockdown: config.lockdown_enabled(),
+             agent_state: config.agent_state_enabled(),
+             gpu: config.gpu_enabled(),
+@@ -4434,6 +4444,7 @@ mod tests {
+             mask: vec!["/host/restricted".into()],
+             deny_paths: vec!["/host/denied".into()],
+             ro_maps: vec!["/host/grant".into()],
++            forward_hosts: vec!["5432=db.lan:5432".into()],
+             ..Config::default()
+         };
+         let cli = CliArgs {
+@@ -4450,6 +4461,7 @@ mod tests {
+         .unwrap();
+ 
+         assert_ne!(effective.network, Some(true));
++        assert!(effective.forward_hosts.is_empty());
+         assert!(!effective.github_enabled());
+         assert!(!effective.ssh_enabled());
+         assert!(!effective.docker_enabled());
+diff --git a/src/onboarding.rs b/src/onboarding.rs
+index b189e62..338902b 100644
+--- a/src/onboarding.rs
++++ b/src/onboarding.rs
+@@ -273,6 +273,7 @@ pub(crate) struct Selection {
+     pub requested_private_hosts: Vec<String>,
+     pub requested_secrets: std::collections::BTreeMap<String, String>,
+     pub forward_ports: Vec<u16>,
++    pub forward_hosts: Vec<String>,
+     pub publish_ports: Vec<u16>,
+     pub restricted_ssh: Option<crate::ssh_restricted::Policy>,
+     pub additional: AdditionalSelection,
+@@ -305,6 +306,7 @@ impl Selection {
+             requested_private_hosts: Vec::new(),
+             requested_secrets: std::collections::BTreeMap::new(),
+             forward_ports: config.forward_ports.clone(),
++            forward_hosts: config.forward_hosts.clone(),
+             publish_ports: config.publish_ports.clone(),
+             restricted_ssh: None,
+             additional: AdditionalSelection::from_config(config),
+@@ -341,6 +343,7 @@ impl Selection {
+             requested_private_hosts: config.allow_private_hosts.clone(),
+             requested_secrets: config.secret_hosts.clone(),
+             forward_ports: config.forward_ports.clone(),
++            forward_hosts: config.forward_hosts.clone(),
+             publish_ports: config.publish_ports.clone(),
+             restricted_ssh: restricted_ssh.cloned(),
+             additional: AdditionalSelection::from_config(config),
+@@ -380,6 +383,7 @@ impl Selection {
+             allow_private_hosts: self.requested_private_hosts.clone(),
+             secret_hosts: self.requested_secrets.clone(),
+             forward_ports: self.forward_ports.clone(),
++            forward_hosts: self.forward_hosts.clone(),
+             publish_ports: self.publish_ports.clone(),
+             ..Config::default()
+         };
+@@ -419,6 +423,16 @@ impl Selection {
+                     .join(", ")
+             ));
+         }
++        if !self.forward_hosts.is_empty() {
++            items.push(format!(
++                "forward_hosts ({})",
++                self.forward_hosts
++                    .iter()
++                    .map(|entry| escape_control_bytes(entry))
++                    .collect::<Vec<_>>()
++                    .join(", ")
++            ));
++        }
+         if !self.publish_ports.is_empty() {
+             items.push(format!(
+                 "publish_ports ({})",
+@@ -436,6 +450,7 @@ impl Selection {
+         self.requested_hosts.clear();
+         self.requested_private_hosts.clear();
+         self.forward_ports.clear();
++        self.forward_hosts.clear();
+         self.publish_ports.clear();
+     }
+ 
+@@ -1298,6 +1313,12 @@ pub(crate) fn external_network_conflicts(
+         "forward_ports",
+         &effective.global.forward_ports,
+     );
++    push_hosts(
++        &mut conflicts,
++        &global_label,
++        "forward_hosts",
++        &effective.global.forward_hosts,
++    );
+     push_ports(
+         &mut conflicts,
+         &global_label,
+@@ -1333,6 +1354,12 @@ pub(crate) fn external_network_conflicts(
+         "--forward-port",
+         &effective.cli.forward_ports,
+     );
++    push_hosts(
++        &mut conflicts,
++        "CLI",
++        "--forward-host",
++        &effective.cli.forward_hosts,
++    );
+     push_ports(
+         &mut conflicts,
+         "CLI",
+@@ -2986,6 +3013,9 @@ pub(crate) fn render_effective_access_with_forge(
+     if !config.allow_private_hosts.is_empty() {
+         lines.push(format!("- [ERROR] OPEN: private-capable hosts {}. Each entry allows its named port or ports 443 and 80 if omitted. Private services can receive readable jail data. Metadata, link-local, and loopback addresses stay blocked.", config.allow_private_hosts.iter().map(|v| escape_control_bytes(v)).collect::<Vec<_>>().join(", ")));
+     }
++    if !config.forward_hosts.is_empty() {
++        lines.push(format!("- [ERROR] OPEN: forwarded hosts {}. Each entry leads that port of the jail's loopback to one port of one host, private addresses included, without the egress proxy. The service can receive readable jail data.", config.forward_hosts.iter().map(|v| escape_control_bytes(v)).collect::<Vec<_>>().join(", ")));
++    }
+     for (label, ports, effect) in [
+         (
+             "allowed TCP ports",
+@@ -3179,6 +3209,7 @@ pub(crate) fn effective_has_open_authority(
+         || config.allow_pty_enabled()
+         || config.allow_loopback_connect_enabled()
+         || !config.allow_private_hosts.is_empty()
++        || !config.forward_hosts.is_empty()
+         || config.env_pass.iter().any(|entry| open_env_entry(entry));
+     if direct {
+         return Ok(true);
+@@ -3295,6 +3326,24 @@ mod tests {
+         assert!(effective_has_open_authority(&config, &project).unwrap());
+     }
+ 
++    #[test]
++    fn forwarded_hosts_are_reviewed_as_open_access() {
++        let project = std::env::temp_dir();
++        let closed = Config::default();
++        assert!(!effective_has_open_authority(&closed, &project).unwrap());
++
++        let config = Config {
++            forward_hosts: vec!["5432=db.lan:5432".into()],
++            ..closed
++        };
++        assert!(effective_has_open_authority(&config, &project).unwrap());
++        let review = review_of(&config, None);
++        assert!(
++            review.contains("[ERROR] OPEN: forwarded hosts 5432=db.lan:5432."),
++            "{review}"
++        );
++    }
++
+     #[test]
+     fn manually_supplied_reserved_names_stay_open_without_forge() {
+         let project = std::env::temp_dir();
+diff --git a/src/onboarding/tui/app.rs b/src/onboarding/tui/app.rs
+index 0d8892d..e082597 100644
+--- a/src/onboarding/tui/app.rs
++++ b/src/onboarding/tui/app.rs
+@@ -659,6 +659,10 @@ impl<'a> App<'a> {
+                 parts.push("--forward-port".into());
+                 parts.push(port.to_string());
+             }
++            for entry in &self.selection.forward_hosts {
++                parts.push("--forward-host".into());
++                parts.push(quote(entry, display_safe));
++            }
+             for port in &self.selection.publish_ports {
+                 parts.push("--publish-port".into());
+                 parts.push(port.to_string());
+@@ -1003,6 +1007,7 @@ impl<'a> App<'a> {
+             || !self.selection.requested_private_hosts.is_empty()
+             || !self.selection.requested_secrets.is_empty()
+             || !self.selection.forward_ports.is_empty()
++            || !self.selection.forward_hosts.is_empty()
+             || !self.selection.publish_ports.is_empty()
+             || self.selection.restricted_ssh.is_some()
+             || self.selection.additional.any_enabled()
+@@ -2350,6 +2355,21 @@ mod tests {
+         assert_eq!(app.cli_equivalent(), "ai-jail --github claude");
+     }
+ 
++    #[test]
++    fn cli_equivalent_names_every_forward() {
++        let mut selection = Selection {
++            forward_ports: vec![49374],
++            forward_hosts: vec!["5432=db.lan:5432".into()],
++            ..Selection::default()
++        };
++        let command = app(&mut selection).cli_equivalent();
++        assert!(command.contains("--forward-port 49374"), "{command}");
++        assert!(
++            command.contains("--forward-host '5432=db.lan:5432'"),
++            "{command}"
++        );
++    }
++
+     #[test]
+     fn terminal_appearance_cli_preview_tracks_reviewed_grant_and_constraint() {
+         let mut selection = Selection::default();
+@@ -2936,6 +2956,7 @@ mod tests {
+             requested_hosts: vec!["api.example.com".into()],
+             requested_private_hosts: vec!["192.168.0.90:49374".into()],
+             forward_ports: vec![49374],
++            forward_hosts: vec!["5432=db.lan:5432".into()],
+             ..Selection::default()
+         };
+         let expected = s.clone();
+@@ -2960,6 +2981,11 @@ mod tests {
+                 .contains("allow_private_hosts (192.168.0.90:49374)")
+         );
+         assert!(dialog.message().contains("forward_ports (49374)"));
++        assert!(
++            dialog
++                .message()
++                .contains("forward_hosts (5432=db.lan:5432)")
++        );
+         assert_eq!(dialog.confirm_label(), "Clear & enable OPEN");
+ 
+         // Default focus is Cancel: pressing Enter cancels and preserves grants.
+@@ -2977,6 +3003,7 @@ mod tests {
+             requested_hosts: vec!["api.example.com".into()],
+             requested_private_hosts: vec!["192.168.0.90:49374".into()],
+             forward_ports: vec![49374],
++            forward_hosts: vec!["5432=db.lan:5432".into()],
+             publish_ports: vec![3000],
+             ..Selection::default()
+         };
+@@ -2989,6 +3016,7 @@ mod tests {
+         assert!(a.selection.requested_hosts.is_empty());
+         assert!(a.selection.requested_private_hosts.is_empty());
+         assert!(a.selection.forward_ports.is_empty());
++        assert!(a.selection.forward_hosts.is_empty());
+         assert!(a.selection.publish_ports.is_empty());
+         assert!(
+             a.feedback
+@@ -3000,6 +3028,7 @@ mod tests {
+         assert!(grants.allow_hosts.is_empty());
+         assert!(grants.allow_private_hosts.is_empty());
+         assert!(grants.forward_ports.is_empty());
++        assert!(grants.forward_hosts.is_empty());
+         assert!(grants.publish_ports.is_empty());
+         assert_eq!(crate::validate_network_flags(&grants), Ok(()));
+     }
+@@ -3015,10 +3044,12 @@ mod tests {
+         };
+         let global = crate::config::Config {
+             allow_hosts: vec!["corp.example".into()],
++            forward_hosts: vec!["5432=db.lan:5432".into()],
+             ..crate::config::Config::default()
+         };
+         let cli = crate::cli::CliArgs {
+             forward_ports: vec![8080],
++            forward_hosts: vec!["6379=cache.lan:6379".into()],
+             ..crate::cli::CliArgs::default()
+         };
+         let constraints = crate::config::Config {
+@@ -3062,6 +3093,16 @@ mod tests {
+                 .contains("global config: allow_hosts (corp.example)")
+         );
+         assert!(dialog.message().contains("CLI: --forward-port (8080)"));
++        assert!(
++            dialog
++                .message()
++                .contains("global config: forward_hosts (5432=db.lan:5432)")
++        );
++        assert!(
++            dialog
++                .message()
++                .contains("CLI: --forward-host (6379=cache.lan:6379)")
++        );
+         assert!(
+             dialog
+                 .message()
+diff --git a/src/proxy.rs b/src/proxy.rs
+index 504a702..f767078 100644
+--- a/src/proxy.rs
++++ b/src/proxy.rs
+@@ -1380,7 +1380,7 @@ pub(crate) fn validate_allowlist(allowlist: &[String]) -> Result<(), String> {
+ /// SSRF guard: the refused class of an address, or None if dialable.
+ /// The class names a range, never the specific address, so it is safe
+ /// to surface and to log.
+-fn denied_class(ip: &IpAddr) -> Option<&'static str> {
++pub(crate) fn denied_class(ip: &IpAddr) -> Option<&'static str> {
+     match ip {
+         IpAddr::V4(v4) => denied_class_v4(v4),
+         IpAddr::V6(v6) => {
+@@ -1497,7 +1497,7 @@ fn dialable(
+ /// Private and carrier-grade NAT ranges: the only classes a trusted grant
+ /// (`allow_private_hosts` or an approved prompt) may open. Loopback,
+ /// link-local, metadata, multicast, and unspecified never qualify.
+-fn is_internal_class(ip: &IpAddr) -> bool {
++pub(crate) fn is_internal_class(ip: &IpAddr) -> bool {
+     matches!(
+         denied_class(ip),
+         Some("private address range" | "carrier-grade NAT address range")
+@@ -2548,15 +2548,16 @@ where
+ }
+ 
+ /// Fixed path inside the sandbox where the host-side Unix socket of a
+-/// `--forward-port` is bind-mounted (Linux). One per port, under the
+-/// same fresh /tmp tmpfs as the proxy socket.
++/// `--forward-port` or `--forward-host` is bind-mounted (Linux). One per
++/// port, under the same fresh /tmp tmpfs as the proxy socket.
+ #[cfg(target_os = "linux")]
+ pub(crate) fn forward_in_sandbox_path(port: u16) -> PathBuf {
+     PathBuf::from(format!("/tmp/.ai-jail-forward.{port}.sock"))
+ }
+ 
+-/// Simultaneous relays one `--forward-port` or `--publish-port` serves;
+-/// the same bound the egress proxy applies to its tunnels.
++/// Simultaneous relays one `--forward-port`, `--forward-host` or
++/// `--publish-port` serves; the same bound the egress proxy applies to its
++/// tunnels.
+ #[cfg(target_os = "linux")]
+ pub(crate) const MAX_FORWARD_CONNECTIONS: usize = 256;
+ 
+@@ -2575,7 +2576,8 @@ fn connect_loopback(port: u16) -> io::Result<TcpStream> {
+ /// 127.0.0.1:<port> and pumps into this socket, so the private netns
+ /// stays up and only the named port crosses it -- no allowlist, no
+ /// SSRF guard: forwarding a port is the explicit decision to trust the
+-/// service behind it.
++/// service behind it. A `--forward-host` is the same relay with its own
++/// way to dial (`forward_host.rs`).
+ #[cfg(target_os = "linux")]
+ pub(crate) struct PortForward {
+     port: u16,
+@@ -2584,16 +2586,37 @@ pub(crate) struct PortForward {
+ 
+ #[cfg(target_os = "linux")]
+ impl PortForward {
++    /// Forward the sandbox's 127.0.0.1:<port> to the host's. A host service
++    /// that is down only fails the connection that needed it, as on the
++    /// host.
++    pub(crate) fn start(port: u16, verbose: bool) -> io::Result<PortForward> {
++        Self::start_with(port, move || match connect_loopback(port) {
++            Ok(upstream) => Some(upstream),
++            Err(e) => {
++                if verbose {
++                    crate::output::verbose(&format!(
++                        "forward {port}: host service unreachable: {e}"
++                    ));
++                }
++                None
++            }
++        })
++    }
++
+     /// Bind the Unix listener (mode 0600) at a per-launch nonce path and
+-    /// serve it on a dedicated accept thread. A host service that is
+-    /// down only fails the connection that needed it, as on the host.
++    /// serve it on a dedicated accept thread. `dial` makes the connection
++    /// each client is relayed to, on that client's own thread; without one
++    /// the client is closed.
+     ///
+     /// Bounded like the egress proxy: at most [`MAX_FORWARD_CONNECTIONS`]
+     /// relays at once (each costs host threads and fds, and the sandbox
+     /// decides how many it opens); excess connections are closed. Accept
+     /// errors (EMFILE, ECONNABORTED) back off and retry instead of ending
+     /// the forward for the rest of the launch.
+-    pub(crate) fn start(port: u16, verbose: bool) -> io::Result<PortForward> {
++    pub(crate) fn start_with(
++        port: u16,
++        dial: impl Fn() -> Option<TcpStream> + Send + Sync + 'static,
++    ) -> io::Result<PortForward> {
+         let nonce = std::time::SystemTime::now()
+             .duration_since(std::time::UNIX_EPOCH)
+             .map_or(0, |d| d.as_nanos());
+@@ -2608,6 +2631,7 @@ impl PortForward {
+             &path,
+             std::fs::Permissions::from_mode(0o600),
+         )?;
++        let dial = Arc::new(dial);
+         let active = Arc::new(AtomicUsize::new(0));
+         thread::spawn(move || {
+             loop {
+@@ -2622,13 +2646,10 @@ impl PortForward {
+                     continue;
+                 }
+                 let active = Arc::clone(&active);
++                let dial = Arc::clone(&dial);
+                 thread::spawn(move || {
+-                    match connect_loopback(port) {
+-                        Ok(upstream) => relay(client, upstream, None),
+-                        Err(e) if verbose => crate::output::verbose(&format!(
+-                            "forward {port}: host service unreachable: {e}"
+-                        )),
+-                        Err(_) => {}
++                    if let Some(upstream) = dial() {
++                        relay(client, upstream, None);
+                     }
+                     active.fetch_sub(1, Ordering::SeqCst);
+                 });
+@@ -2640,7 +2661,7 @@ impl PortForward {
+         })
+     }
+ 
+-    /// Host loopback port this forward reaches.
++    /// The sandbox's loopback port this forward serves.
+     pub(crate) fn port(&self) -> u16 {
+         self.port
+     }
+diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
+index 9e70a1a..8e7a0dd 100644
+--- a/src/sandbox/bwrap.rs
++++ b/src/sandbox/bwrap.rs
+@@ -1673,6 +1673,7 @@ fn resolve_landlock_wrapper(
+         // Port forwards and publishes need it for the same reason: their
+         // bridges.
+         && config.forward_ports().is_empty()
++        && config.forward_hosts().is_empty()
+         && config.publish_ports().is_empty()
+         // Explicit limits and the CPU set are applied only by the
+         // wrapper; skipping it would drop them while `--dry-run` and the
+@@ -1851,8 +1852,9 @@ fn landlock_wrapper_args_with_ecryptfs(
+     }
+     // Port forwards: the inner config must see them too -- the wrapper
+     // spawns one in-sandbox bridge per port, and lockdown's Landlock V4
+-    // net ruleset adds each to its ConnectTcp allow set.
+-    for port in config.forward_ports() {
++    // net ruleset adds each to its ConnectTcp allow set. A host forward is
++    // its port only: these arguments are readable inside.
++    for port in crate::forward_host::bridge_ports(config) {
+         args.push("--forward-port".into());
+         args.push(port.to_string());
+     }
+@@ -2444,10 +2446,11 @@ fn bridge_socket_mount_args(
+     config: &Config,
+     sockets: &super::BridgeSockets,
+ ) -> Result<Vec<String>, String> {
++    let forwards = crate::forward_host::bridge_ports(config);
+     let mut args = Vec::new();
+     for (ports, sockets, flag, in_sandbox_path) in [
+         (
+-            config.forward_ports(),
++            forwards.as_slice(),
+             &sockets.forward,
+             "--forward-port",
+             crate::proxy::forward_in_sandbox_path as fn(u16) -> PathBuf,
+@@ -6383,6 +6386,63 @@ mod tests {
+         assert!(result.unwrap_err().contains("--forward-port 8080"));
+     }
+ 
++    /// Everything in these arguments can be read inside, so the wrapper is
++    /// given the port to listen on and not where it leads.
++    #[test]
++    fn forward_host_mounts_its_socket_and_keeps_the_target_outside() {
++        let guard =
++            SandboxGuard::test_with_hosts(PathBuf::from("/tmp/test-hosts"));
++        let config = Config {
++            forward_hosts: vec!["5432=db.internal.example:5433".into()],
++            // Nothing else asks for the wrapper.
++            no_landlock: Some(true),
++            no_seccomp: Some(true),
++            no_rlimits: Some(true),
++            ..minimal_test_config()
++        };
++        let sources = MountSources::from_guard(&guard);
++        let sock = PathBuf::from("/tmp/ai-jail-forward-test.5432.sock");
++        let build = |forward| {
++            build_dry_run_args_forwarded(
++                &config,
++                &std::env::temp_dir(),
++                &sources,
++                false,
++                None,
++                &crate::sandbox::BridgeSockets {
++                    forward,
++                    ..Default::default()
++                },
++                false,
++                None,
++            )
++        };
++        let args = build(vec![(5432, sock.clone())]).unwrap();
++
++        // The private netns stays, and the wrapper is forced: it spawns the
++        // bridge.
++        assert!(args.iter().any(|arg| arg == "--unshare-net"));
++        assert!(args.iter().any(|arg| arg == "--landlock-exec"));
++        assert!(
++            args.windows(2)
++                .any(|w| w[0] == "--forward-port" && w[1] == "5432")
++        );
++        let dest = crate::proxy::forward_in_sandbox_path(5432)
++            .display()
++            .to_string();
++        assert!(args.windows(3).any(|w| {
++            w[0] == "--bind"
++                && w[1] == sock.display().to_string()
++                && w[2] == dest
++        }));
++        for target in ["db.internal.example", "5433", "--forward-host"] {
++            assert!(!args.iter().any(|arg| arg.contains(target)), "{target}");
++        }
++
++        let error = build(Vec::new()).unwrap_err();
++        assert!(error.contains("5432"), "{error}");
++    }
++
+     #[test]
+     fn publish_port_dry_run_mounts_socket_and_forces_wrapper() {
+         let guard =
+diff --git a/src/sandbox/mod.rs b/src/sandbox/mod.rs
+index 815c93d..750aed3 100644
+--- a/src/sandbox/mod.rs
++++ b/src/sandbox/mod.rs
+@@ -2013,7 +2013,8 @@ fn prepare_seatbelt_config(config: &Config) -> Result<Config, String> {
+ }
+ 
+ /// Host-side Unix sockets of the port bridges (Linux), by port: one per
+-/// `--forward-port` and one per `--publish-port`. Empty elsewhere.
++/// `--forward-port` or `--forward-host` and one per `--publish-port`. Empty
++/// elsewhere.
+ #[derive(Debug, Default)]
+ #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+ pub struct BridgeSockets {
+diff --git a/tests/forward_host.rs b/tests/forward_host.rs
+new file mode 100644
+index 0000000..a9163dc
+--- /dev/null
++++ b/tests/forward_host.rs
+@@ -0,0 +1,281 @@
++// End-to-end tests for `--forward-host LISTEN=HOST:PORT`: one port of one
++// host of the network on the sandbox's own loopback, dialled by ai-jail
++// outside, with the private netns left in place for everything else.
++//
++// The "host of the network" is this machine at its own address on the
++// network: from inside, that address is as unreachable as any other host's.
++// A launch without such an address skips the tests that need one.
++//
++// Linux-only (requires bwrap with network namespaces); tests skip
++// gracefully when unavailable, like tests/port_forward.rs.
++#![cfg(target_os = "linux")]
++
++use std::net::{IpAddr, TcpListener, UdpSocket};
++use std::os::unix::fs::PermissionsExt;
++use std::path::PathBuf;
++use std::process::{Command, Output};
++
++mod common;
++
++use common::{
++    SANDBOX_RUN_LOCK, ai_jail, assert_ok, curl, curl_url, http_fixture, run_in,
++    serve_ok,
++};
++
++/// LISTEN in every test: the netns is private, so it cannot collide.
++const LISTEN: u16 = 15432;
++
++/// This machine's address on the network and a service that listens there,
++/// and only there. Connecting a UDP socket picks the route and sends
++/// nothing (192.0.2.0/24 is reserved for documentation).
++fn network_fixture() -> Option<(IpAddr, u16)> {
++    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
++    socket.connect("192.0.2.1:9").ok()?;
++    let ip = socket.local_addr().ok()?.ip();
++    if ip.is_loopback() || ip.is_unspecified() {
++        return None;
++    }
++    let listener = TcpListener::bind((ip, 0)).ok()?;
++    let port = listener.local_addr().ok()?.port();
++    serve_ok(listener);
++    Some((ip, port))
++}
++
++macro_rules! require_network_fixture {
++    () => {
++        match network_fixture() {
++            Some(fixture) => fixture,
++            None => {
++                eprintln!("SKIPPED: this machine has no network address");
++                return;
++            }
++        }
++    };
++}
++
++/// Prints `name=ok` when `url` answers and `name=no` when it does not.
++fn probe(name: &str, url: &str) -> String {
++    format!(
++        "echo {name}=$({} --max-time 3 2>/dev/null || echo no)",
++        curl_url(url)
++    )
++}
++
++fn stderr(output: &Output) -> String {
++    String::from_utf8_lossy(&output.stderr).into_owned()
++}
++
++/// A launch with its own HOME, trusted store and project directory.
++struct Tree {
++    root: PathBuf,
++}
++
++impl Tree {
++    fn new(name: &str) -> Self {
++        let root = std::env::temp_dir().join(format!(
++            "ai-jail-forward-host-{name}.{}",
++            std::process::id()
++        ));
++        for dir in ["home", "project", "xdg/ai-jail"] {
++            std::fs::create_dir_all(root.join(dir)).unwrap();
++        }
++        let store = root.join("xdg/ai-jail");
++        std::fs::set_permissions(store, std::fs::Permissions::from_mode(0o700))
++            .unwrap();
++        Self { root }
++    }
++
++    fn write_global(&self, text: &str) {
++        let path = self.root.join("xdg/ai-jail/config.toml");
++        std::fs::write(&path, text).unwrap();
++        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
++            .unwrap();
++    }
++
++    fn run(&self, flags: &[&str], script: &str) -> Output {
++        let _lock = SANDBOX_RUN_LOCK
++            .lock()
++            .unwrap_or_else(|poisoned| poisoned.into_inner());
++        Command::new(ai_jail())
++            .args(["--no-status-bar", "--no-save-config"])
++            .args(flags)
++            .args(["bash", "-c", script])
++            .current_dir(self.root.join("project"))
++            .env("HOME", self.root.join("home"))
++            .env("XDG_CONFIG_HOME", self.root.join("xdg"))
++            .env_remove("AI_JAIL_QUIET")
++            .output()
++            .unwrap()
++    }
++}
++
++impl Drop for Tree {
++    fn drop(&mut self) {
++        let _ = std::fs::remove_dir_all(&self.root);
++    }
++}
++
++#[test]
++fn forward_host_reaches_one_port_of_one_host_and_nothing_else() {
++    require_sandbox!();
++    let (ip, port) = require_network_fixture!();
++    let neighbour = http_fixture();
++    let entry = format!("{LISTEN}={ip}:{port}");
++    let script = [
++        probe("forwarded", &format!("http://127.0.0.1:{LISTEN}/")),
++        probe("direct", &format!("http://{ip}:{port}/")),
++        probe("target_port", &format!("http://127.0.0.1:{port}/")),
++        probe("host_loopback", &format!("http://127.0.0.1:{neighbour}/")),
++    ]
++    .join("\n");
++    let output = run_in(None, &["--forward-host", &entry], &script);
++    assert_eq!(
++        assert_ok(&output),
++        "forwarded=ok\ndirect=no\ntarget_port=no\nhost_loopback=no\n"
++    );
++
++    // The sockets are gone with the launch.
++    let suffix = format!(".{LISTEN}.sock");
++    let leftovers: Vec<_> = std::fs::read_dir(std::env::temp_dir())
++        .unwrap()
++        .filter_map(Result::ok)
++        .map(|e| e.file_name().to_string_lossy().into_owned())
++        .filter(|n| n.starts_with("ai-jail-forward.") && n.ends_with(&suffix))
++        .collect();
++    assert!(leftovers.is_empty(), "stale forward sockets: {leftovers:?}");
++}
++
++#[test]
++fn forward_host_composes_with_filtered_egress_and_lockdown() {
++    require_sandbox!();
++    let (ip, port) = require_network_fixture!();
++    let forwarded = http_fixture();
++    let entry = format!("{LISTEN}={ip}:{port}");
++    let output = run_in_or_skip!(
++        None,
++        &[
++            "--lockdown",
++            "--allow-host",
++            "example.invalid",
++            "--forward-port",
++            &forwarded.to_string(),
++            "--forward-host",
++            &entry,
++        ],
++        &format!("{} && {}", curl(LISTEN), curl(forwarded)),
++    );
++    assert_eq!(assert_ok(&output), "okok");
++}
++
++#[test]
++fn an_address_named_exactly_may_be_this_machine() {
++    require_sandbox!();
++    let port = http_fixture();
++    let entry = format!("{LISTEN}=127.0.0.1:{port}");
++    let output = run_in(None, &["--forward-host", &entry], &curl(LISTEN));
++    assert_eq!(assert_ok(&output), "ok");
++}
++
++/// The program inside only sees a closed connection, so the reason is
++/// printed outside, `--exec` included, and once however often it retries.
++#[test]
++fn a_failed_connection_is_reported_once_outside() {
++    require_sandbox!();
++    let unused = TcpListener::bind(("127.0.0.1", 0)).unwrap();
++    let port = unused.local_addr().unwrap().port();
++    drop(unused);
++    let down = format!("{LISTEN}=127.0.0.1:{port}");
++    let unknown = "15433=db.invalid:5432";
++    let script = [LISTEN, LISTEN, LISTEN, 15433, 15433]
++        .map(|p| probe("up", &format!("http://127.0.0.1:{p}/")))
++        .join("\n");
++    let output = run_in(
++        None,
++        &["--forward-host", &down, "--forward-host", unknown],
++        &script,
++    );
++    assert_eq!(assert_ok(&output), "up=no\n".repeat(5));
++    let stderr = stderr(&output);
++    for (entry, why) in [
++        (down.as_str(), "cannot connect"),
++        (unknown, "cannot resolve the name"),
++    ] {
++        let lines: Vec<_> =
++            stderr.lines().filter(|l| l.contains(entry)).collect();
++        assert_eq!(lines.len(), 1, "{stderr:?}");
++        assert!(lines[0].contains(why), "{stderr:?}");
++    }
++}
++
++#[test]
++fn the_global_config_opens_a_host_and_the_project_cannot() {
++    require_sandbox!();
++    let (ip, port) = require_network_fixture!();
++    let policy = format!("forward_hosts = [\"{LISTEN}={ip}:{port}\"]\n");
++    let script = probe("forwarded", &format!("http://127.0.0.1:{LISTEN}/"));
++
++    let tree = Tree::new("global");
++    tree.write_global(&policy);
++    let output = tree.run(&["--exec"], &script);
++    assert_eq!(assert_ok(&output), "forwarded=ok\n");
++
++    let tree = Tree::new("project");
++    std::fs::write(tree.root.join("project/.ai-jail"), &policy).unwrap();
++    let output = tree.run(&["--exec"], &script);
++    assert_eq!(assert_ok(&output), "forwarded=no\n");
++    let stderr = stderr(&output);
++    assert!(
++        stderr.contains("AJ-MIG-003 REAPPROVAL REQUIRED")
++            && stderr.contains(&format!("forward-host {LISTEN}={ip}:{port}")),
++        "missing warning: {stderr:?}"
++    );
++}
++
++/// The command line below the summary is what the jail is started with, and
++/// its arguments are readable inside.
++#[test]
++fn the_dry_run_names_the_target_and_the_jail_is_not_told() {
++    let tree = Tree::new("dry-run");
++    let output = tree.run(
++        &["--dry-run", "--forward-host", "15432=DB.example:5433"],
++        "true",
++    );
++    let stdout = assert_ok(&output);
++    let (summary, command): (Vec<_>, Vec<_>) = stdout
++        .lines()
++        .partition(|line| line.starts_with("forward-host "));
++    assert_eq!(summary, ["forward-host 15432=db.example:5433"]);
++    let command = command.join("\n");
++    assert!(command.contains("--forward-port 15432"), "{command}");
++    for target in ["db.example", ":5433", "=5433"] {
++        assert!(!command.contains(target), "{target}: {command}");
++    }
++}
++
++#[test]
++fn contradictions_are_refused_before_the_launch() {
++    let entry = "15432=db.example:5432";
++    for (flags, message) in [
++        (vec!["--network"], "mutually exclusive"),
++        (vec!["--forward-port", "15432"], "--forward-port 15432"),
++        (vec!["--publish-port", "15432"], "--publish-port 15432"),
++        (
++            vec!["--forward-host", "15432=other.example:5432"],
++            "15432=other.example:5432",
++        ),
++        (vec!["--forward-host", "80=db.example:80"], "below 1024"),
++        (vec!["--forward-host", "8080=*:80"], "one exact name"),
++        (
++            vec!["--forward-host", "8080=localhost:80"],
++            "--forward-port 80",
++        ),
++    ] {
++        let flags: Vec<_> =
++            ["--forward-host", entry].into_iter().chain(flags).collect();
++        let output = run_in(None, &flags, "echo LAUNCHED");
++        assert!(!output.status.success(), "{flags:?}");
++        assert!(output.stdout.is_empty(), "{flags:?}: {output:?}");
++        let stderr = stderr(&output);
++        assert!(stderr.contains(message), "{flags:?}: {stderr:?}");
++    }
++}

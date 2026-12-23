@@ -7,6 +7,26 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+To be packaged as `sys-apps/kekkai-3.10.0-r1` (tag `v3.10.0-r1`): the pin stays ai-jail v3.10.0.
+
+### Added
+
+- **`kekkai-forward-host`**: `--forward-host LISTEN=HOST:PORT` (`forward_hosts` in the trusted
+  global config) leads one port of the jail's loopback to one port of one host of the network,
+  private addresses included, for programs that do not use the egress proxy. A database client
+  was the case: `--allow-private-host` opens the proxy only, and the client got "Network is
+  unreachable". `kekkai --forward-host 5432=db.lan:5432 claude`, and inside the database is
+  `127.0.0.1:5432`.
+  - One port of one host: no wildcard, range or omitted port. A name is resolved outside at
+    each connection; a loopback, link-local, multicast or cloud metadata answer is never
+    dialled. Only an entry that names such an address itself opens it.
+  - Trusted layers only: a project file can take entries away and never add one. The jail is
+    told the port and not where it leads. 256 connections at once per entry.
+  - Refused at launch: with `--network`, for a port below 1024, and when another entry,
+    `--forward-port` or `--publish-port` uses the port.
+  - `status`, `--dry-run`, the effective-access review (OPEN) and the audit log show it. Linux
+    only; `--help` leaves it out elsewhere.
+
 ## [3.10.0] — 2026-12-19
 
 Packaged as `sys-apps/kekkai-3.10.0`. The ebuild fetches the series as the release asset
