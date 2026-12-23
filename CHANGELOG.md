@@ -33,6 +33,9 @@ To be packaged as `sys-apps/kekkai-3.10.0-r1` (tag `v3.10.0-r1`): the pin stays 
   `--ssh` plan moves `TMPDIR` for the whole process into a folder it then deletes, and the tests
   of `ai-jail-state-root` and `kekkai-claude-dir-dest` that run beside it made their folders in
   there. They hold the environment lock now while they read `TMPDIR`.
+- **Tests only**: `claude_dir_destination_is_checked` expected `--claude-dir SRC:DEST` to be
+  accepted everywhere, and macOS refuses a destination on purpose. The first build on a Mac
+  (2026-12-23: 3.10.0 compiled and 1521 of 1522 unit tests passed) stopped at it.
 
 ### Evidence
 

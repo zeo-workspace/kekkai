@@ -744,7 +744,7 @@ index 8867aa1..e7d81de 100644
          assert_eq!(
              &argv[sep + 1..],
 diff --git a/src/main.rs b/src/main.rs
-index 845d757..0a05ec3 100644
+index 752982e..2853832 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -8,6 +8,7 @@ mod cli;

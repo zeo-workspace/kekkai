@@ -49,6 +49,9 @@ whose advice names a file under "SRC:DEST").
 Its test of the uncreated DIR/claude holds ENV_LOCK while it reads TMPDIR, for
 the reason ai-jail-state-root's tests do (2026-12-23; tests only).
 
+claude_dir_destination_is_checked expects a pair to be accepted on Linux only:
+the first build on a Mac (2026-12-23) failed on it (tests only).
+
 diff --git a/README.md b/README.md
 index 6b7d75b..b49ca32 100644
 --- a/README.md
@@ -205,7 +208,7 @@ index a44c794..0b3fcb2 100644
      fn regression_old_config_with_claude_dir_and_outside_map_parses() {
          let old = r#"
 diff --git a/src/main.rs b/src/main.rs
-index 9c72503..9836ce7 100644
+index 9c72503..c273cc7 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -452,6 +452,34 @@ fn validate_overlay_system(config: &config::Config) -> Result<(), String> {
@@ -377,7 +380,7 @@ index 9c72503..9836ce7 100644
      #[test]
      fn egress_log_is_refused_off_linux_even_with_filtered_egress() {
          let path = std::path::Path::new("/tmp/egress.jsonl");
-@@ -4922,4 +5005,92 @@ mod state_root_tests {
+@@ -4922,4 +5005,94 @@ mod state_root_tests {
          apply_state_root_on(&mut given, true, true).unwrap();
          assert_eq!(given.claude_dir, Some("/elsewhere/claude".into()));
      }
@@ -409,8 +412,10 @@ index 9c72503..9836ce7 100644
 +            ..config::Config::default()
 +        };
 +        assert!(validate_claude_dir(&with("/src/claude")).is_ok());
-+        assert!(
-+            validate_claude_dir(&with("/src/claude:/home/u/.claude")).is_ok()
++        // Without a mount namespace the folder cannot have another path.
++        assert_eq!(
++            validate_claude_dir(&with("/src/claude:/home/u/.claude")).is_ok(),
++            cfg!(target_os = "linux")
 +        );
 +        for bad in ["/src/claude:", ":/home/u/.claude", "/src:relative/dest"] {
 +            assert!(validate_claude_dir(&with(bad)).is_err(), "{bad}");
