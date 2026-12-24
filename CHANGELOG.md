@@ -7,6 +7,11 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+## [3.10.1] — 2026-12-24
+
+Packaged as `sys-apps/kekkai-3.10.1`. The ebuild fetches the series as the release asset
+`kekkai-3.10.1-patches.tar.xz` of the tag `v3.10.1`.
+
 ### Changed (series `patches/kekkai-3.10.1/`, the pin `upstream` promoted to v3.10.1)
 
 - **Carried onto ai-jail v3.10.1** (`e9607ae`), a security release. The programs its supervisor
@@ -49,6 +54,8 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
   at its place in the series.
 - The planted programs, with the packaged builds: 3.10.0-r1 ran both as the user outside the jail,
   3.10.1 neither. The two new tests fail on the old code.
+- With the options that Zeo passes, in a real jail: 23 checks from the inside (denied files,
+  `.git`, the limits, private hosts, `--forward-host`) answer as they do with 3.10.0-r1.
 - For macOS, tests included: clippy `-D warnings` clean, with and without `test-hooks`. Type-checked
   on Linux; nothing was linked or run on a Mac.
 - `sys-apps/kekkai-3.10.1` through Portage, from an archive built off a scratch tag: prepare, compile,
