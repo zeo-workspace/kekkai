@@ -7,6 +7,55 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+### Changed (series `patches/kekkai-3.10.1/`, the pin `upstream` promoted to v3.10.1)
+
+- **Carried onto ai-jail v3.10.1** (`e9607ae`), a security release. The programs its supervisor
+  runs outside the jail (`gh` for `--github`, `curl` for `--update-check`) come from trusted
+  folders and no longer from `PATH`; `mise` trusts the project for the session and no longer
+  writes that to the host's `~/.local/state/mise/trusted-configs`; host names that start with a
+  hyphen are refused by the prompt and by restricted SSH. No dependency changed: the ebuild's
+  `CRATES` are 3.10.0's. Every flag of v3.10.1 is in kekkai.
+
+### Security
+
+- **`ai-jail-resource-limits`, `ai-jail-ssh-proxy`**: `systemd-run` (`--memory`, `--max-tasks`,
+  `--cpu-quota`) and `ssh-keygen` (an `--allow-host` with port 22) run outside the jail and were
+  taken from `PATH`. With a folder of the project in `PATH` -- direnv's `PATH_add`,
+  `node_modules/.bin`, `.venv/bin` -- a program that the jailed agent left there under one of
+  those names ran on the host, as the user, at the next launch. Both are the system's trusted
+  copies now, the rule v3.10.1 brings for `gh` and `curl`. Every earlier kekkai has the defect, and
+  so had `sys-apps/ai-jail` with the same patches. Zeo starts kekkai with its own `PATH` and not
+  the project's, so a folder of the project is in it only when Zeo itself was started from a
+  terminal that had one.
+
+### Fixed
+
+- **The tests compile on macOS again**: one of `kekkai-forward-host`'s called a function that
+  exists on Linux only, and the first build of the tests on a Mac (2026-12-24) stopped there.
+  What only the Linux jail uses is marked as such, so a check for macOS with warnings denied is
+  clean, tests included.
+- The two `signals::tests` that failed since cargo 1.100 pass: v3.10.1 finds the built program
+  wherever cargo put it.
+
+### Evidence
+
+- On the build host (12 cores, 2026-12-24), in a container that is a small machine -- systemd, a
+  user with a session of its own, bubblewrap, network namespaces -- so that no test is skipped:
+  2171 passed, none failed; with `test-hooks` 2221 passed and one failed. That one,
+  `run_summary_preserves_exit_status_and_has_private_permissions`, is upstream's and fails the
+  same way in plain ai-jail v3.10.1 and in 3.10.0-r1: it counts the files of the user's folder, and
+  without `XDG_CONFIG_HOME` the jail makes its own `~/.config` there. With the variable set it passes.
+- fmt and clippy `-D warnings` clean, with and without `test-hooks`; each of the 20 patches compiles
+  at its place in the series.
+- The planted programs, with the packaged builds: 3.10.0-r1 ran both as the user outside the jail,
+  3.10.1 neither. The two new tests fail on the old code.
+- For macOS, tests included: clippy `-D warnings` clean, with and without `test-hooks`. Type-checked
+  on Linux; nothing was linked or run on a Mac.
+- `sys-apps/kekkai-3.10.1` through Portage, from an archive built off a scratch tag: prepare, compile,
+  test (1858 passed) and install. `--help` is 3.10.0-r1's, line by line.
+- `verify.sh` 20/20, the series rebuilds the tested tree byte for byte, `selftest.sh` 34/34,
+  `check-sync.sh` clean. No dependency changed.
+
 ## [3.10.0-r1] — 2026-12-23
 
 Packaged as `sys-apps/kekkai-3.10.0-r1`. The ebuild fetches the series as the release asset
