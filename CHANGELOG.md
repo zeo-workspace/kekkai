@@ -44,7 +44,19 @@ the second:
 
 ### Evidence
 
-@EVIDENCE@
+- On the build host (2026-12-26), in the small machine of 3.10.1's evidence, nothing skipped and
+  `test-hooks` on: 2231 passed, none failed, 16 ignored.
+- fmt and clippy `-D warnings` clean, with and without `test-hooks`; each of the 19 patches compiles at its
+  place in the series. The same clippy for macOS, types only: nothing was linked or run on a Mac.
+- Both defects, in real jails on the build host. A fake metadata service on eight addresses: 3.10.1 reached
+  seven of them, 3.10.2 none, and an ordinary private host still answers. The three ways around
+  `--protect-git-metadata` that the advisory names: none runs a command on the host.
+- With the options that Zeo passes, in a real jail: 23 checks from the inside (denied files, `.git`, the
+  limits, private hosts, `--forward-host`) answer as they do with 3.10.1, and `--help` is 3.10.1's, line by line.
+- `sys-apps/kekkai-3.10.2` through Portage on the build host, from an archive built off a scratch tag:
+  prepare, compile, test (1864 passed) and install.
+- `verify.sh` 19/19, the series rebuilds the tested tree byte for byte, `selftest.sh` 34/34, `check-sync.sh`
+  clean. `cargo audit` and `osv-scanner`: nothing known.
 
 ## [3.10.1] — 2026-12-24
 
