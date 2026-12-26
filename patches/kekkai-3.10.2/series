@@ -47,5 +47,8 @@ kekkai-macos-capabilities.patch
 # that do not use the egress proxy (Zeo 0.67.0).
 kekkai-forward-host.patch
 
+# A secret the jail can start without (--secret-if-set), for one the operator did not release.
+kekkai-secret-if-set.patch
+
 # kekkai: the rename, always last.
 kekkai-rename.patch
