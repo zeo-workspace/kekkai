@@ -96,6 +96,11 @@ jobs:
       contents: read # the checkout
       # The one write in this workflow.
       security-events: write # uploading the SARIF result to code scanning
+    env:
+      # CodeQL reads Rust with cfg(test) on unless told otherwise. That reports test code,
+      # which never ships, and leaves out `#[cfg(not(test))]`, which only ships: the checks
+      # that keep the trusted policy store out of the jail are such code.
+      CODEQL_EXTRACTOR_RUST_OPTION_CARGO_CFG_OVERRIDES: "-test"
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
