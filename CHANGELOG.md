@@ -7,6 +7,45 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+## [3.10.2] — 2026-12-26
+
+Packaged as `sys-apps/kekkai-3.10.2`. The ebuild fetches the series as the release asset
+`kekkai-3.10.2-patches.tar.xz` of the tag `v3.10.2`.
+
+### Security
+
+Both fixes came with ai-jail v3.10.2. Every earlier kekkai has the first defect, and those since 3.8.0
+the second:
+
+- **A cloud's metadata service could be reached** (`GHSA-g9fx-fm25-7pqp`). It hands out the
+  machine's own credentials, and some clouds answer outside `169.254.0.0/16` (`fd00:ec2::254` on AWS,
+  `100.100.100.200` on Alibaba Cloud). A host let through with `--allow-private-host`, or at the
+  prompt, reached it when its name led there. The proxy now always refuses these addresses, also
+  inside a NAT64 address. It matters on a machine in a cloud; any other has no such service.
+- **`--protect-git-metadata` had ways around it** (`GHSA-xhv7-ff72-4jx9`): writing `.git/commondir`,
+  rewriting a linked worktree's `.git` file and, on Linux, renaming `.git`. Git on the host then ran
+  what the jailed process chose. The first two are read-only now and `.git` cannot be renamed. On Linux
+  an absent `.git/commondir` is created with `./` in it, which changes nothing for git. Zeo does not
+  pass this option.
+
+### Changed (series `patches/kekkai-3.10.2/`, the pin `upstream` promoted to v3.10.2)
+
+- **Carried onto ai-jail v3.10.2** (`d8de063`). It also lets `--ssh` reach the SSH agent on macOS,
+  keeps `--harness` at the first run, and no longer lets a choice nobody reviewed there override a
+  profile. No dependency and no option changed: the ebuild's `CRATES` are 3.10.1's.
+- **`kekkai-forward-host`** refuses the metadata addresses through the egress proxy's own check and
+  no longer keeps a list of its own.
+
+### Removed
+
+- **`kekkai-concurrent-launch`**: upstream has the whole fix (`akitaonrails/ai-jail#311`). The patch
+  was a first version of it: 2 of 3200 launches at the same moment still failed, and a launch could
+  take the mask on `.ai-jail` off a jail that was already running.
+
+### Evidence
+
+@EVIDENCE@
+
 ## [3.10.1] — 2026-12-24
 
 Packaged as `sys-apps/kekkai-3.10.1`. The ebuild fetches the series as the release asset

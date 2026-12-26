@@ -12,7 +12,7 @@ This repository holds no fork of the source. It holds:
 - `scripts/` -- the tooling that proves and maintains the series;
 - `packaging/gentoo/` -- the `sys-apps/kekkai` ebuild that ships it. It fetches the series as the release asset of its revision's tag, so the overlay keeps no patch.
 
-## The series (3.10.1)
+## The series (3.10.2)
 
 | Patch | What it adds |
 |---|---|
@@ -33,7 +33,6 @@ This repository holds no fork of the source. It holds:
 | `kekkai-syscall-view-statfs` | `--syscall-view` answers `statfs(2)`/`fstatfs(2)` (`df`) and the 32-bit/x32 `uname` |
 | `kekkai-claude-dir-dest` | `--claude-dir SRC:DEST`; no empty `DIR/claude` beside a given Claude folder |
 | `kekkai-macos-capabilities` | off Linux, `--help` omits the options that build refuses |
-| `kekkai-concurrent-launch` | launches at the same moment in one project share the `.ai-jail` placeholder instead of failing |
 | `kekkai-forward-host` | `--forward-host LISTEN=HOST:PORT`: one port of one host of the network on the jail's loopback |
 | `kekkai-rename` | the binary, package, store and data directory become `kekkai` |
 
@@ -45,7 +44,7 @@ Only `kekkai-rename` is kekkai's alone, which is why it is last.
 
 ```bash
 scripts/verify.sh                 # the series applies to pristine upstream, fuzz 0
-scripts/prepare-tree.sh           # work/kekkai-3.10.1: baseline + one commit per patch
+scripts/prepare-tree.sh           # work/kekkai-3.10.2: baseline + one commit per patch
 scripts/check-sync.sh <ebuild>    # an ebuild's PATCHES and what it ships (files/, or the tag's archive) match the series
 scripts/refresh.sh --from 3.7.1 --to 3.8.0 --tag v3.8.0   # carry the series to a new release
 scripts/patch-branches.sh --dry-run   # one upstream-PR branch per patch, in ./fork (gitignored clone)
