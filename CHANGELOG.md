@@ -7,12 +7,26 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+## [3.10.2-r1] — 2026-12-26
+
+Packaged as `sys-apps/kekkai-3.10.2-r1`. The ebuild fetches the series as the release asset
+`kekkai-3.10.2-r1-patches.tar.xz` of the tag `v3.10.2-r1`. The pin stays ai-jail v3.10.2.
+
 ### Added
 
 - **`--secret-if-set KEY=host`**: `--secret` for a key the command can do without. When `KEY` is not
   set in the host environment, the jail starts without it and says so; `--secret` still refuses. It is
   for a program in front of the jail that lets a person choose, one by one, which secrets a launch
   gets: azukari 0.4 does, and Zeo's agents start with it.
+
+### Evidence
+
+- On the build host (2026-12-26): the suite passed, 2184 tests, none failed.
+- `sys-apps/kekkai-3.10.2-r1` through Portage on the desktop, from an archive built off a scratch tag:
+  prepare, compile, test (1868 passed) and install.
+- The packaged binary in a real jail: with a key that is not set, `--secret-if-set` starts the command
+  without it and `--secret` refuses; with a key that is set, the command gets a stand-in, not the value.
+- `verify.sh` 20/20, `check-sync.sh` clean. `--help` is 3.10.2's but for the new option.
 
 ## [3.10.2] — 2026-12-26
 
