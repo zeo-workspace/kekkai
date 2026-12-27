@@ -34,6 +34,7 @@ This repository holds no fork of the source. It holds:
 | `kekkai-claude-dir-dest` | `--claude-dir SRC:DEST`; no empty `DIR/claude` beside a given Claude folder |
 | `kekkai-macos-capabilities` | off Linux, `--help` omits the options that build refuses |
 | `kekkai-forward-host` | `--forward-host LISTEN=HOST:PORT`: one port of one host of the network on the jail's loopback |
+| `kekkai-secret-if-set` | `--secret-if-set KEY=host`: `--secret` for a key the command can do without |
 | `kekkai-rename` | the binary, package, store and data directory become `kekkai` |
 
 The `ai-jail-*` patches are written against ai-jail and each is a candidate for an
