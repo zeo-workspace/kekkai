@@ -7,6 +7,41 @@ overlay's history of `sys-apps/ai-jail`, where the series shipped before it had 
 
 ## [Unreleased]
 
+## [3.10.3] — 2026-12-30
+
+Packaged as `sys-apps/kekkai-3.10.3`. The ebuild fetches the series as the release asset
+`kekkai-3.10.3-patches.tar.xz` of the tag `v3.10.3`.
+
+### Security
+
+- **`--protect-git-metadata` covers more**, with ai-jail v3.10.3: an absent `config.worktree`, submodules,
+  sibling worktrees, and nested repositories that exist when the jail starts. The option is off unless asked
+  for, and Zeo does not pass it.
+
+### Changed (series `patches/kekkai-3.10.3/`, the pin `upstream` promoted to v3.10.3)
+
+- **Carried onto ai-jail v3.10.3** (`cc4128c`). `status` and `--verbose` now warn about a bubblewrap older than
+  0.12.0. On macOS, maps given through a symlink, `--docker` and the tools of the selected Xcode work. No
+  dependency and no option changed: the ebuild's `CRATES` are 3.10.2-r1's.
+- **`ai-jail-hostname`** is smaller: upstream took the jail's own `/etc/hostname` (`akitaonrails/ai-jail#314`)
+  and creates its private files with mode 0600 from the start.
+- **A symlinked `/etc/hostname`** is now left alone in a plain jail, as upstream does, so there it reads the
+  host's name. `--mask-host` and `--hostname` still cover the link's target. Where the file is a regular one,
+  nothing changes.
+
+### Evidence
+
+- On the build host (2026-12-30), in the small machine of 3.10.1's evidence, nothing skipped and
+  `test-hooks` on: 2241 passed, none failed, 16 ignored. Without `test-hooks`: 2190 passed, none failed.
+- fmt and clippy `-D warnings` clean, with and without `test-hooks`; each of the 20 patches compiles at its
+  place in the series. The same clippy for macOS, types only: nothing was linked or run on a Mac.
+- `/etc/hostname` in real jails, as a regular file and as a symlink: the answers above.
+- With the options that Zeo passes, in a real jail: 23 checks from the inside answer as they do with
+  3.10.2-r1, and `--help` is 3.10.2-r1's, line by line.
+- `sys-apps/kekkai-3.10.3` through Portage on the build host, from an archive built off a scratch tag:
+  prepare, compile, test (1872 passed) and install.
+- `verify.sh` 20/20, `selftest.sh` 34/34, `check-sync.sh` clean. `osv-scanner`: nothing known.
+
 ## [3.10.2-r1] — 2026-12-26
 
 Packaged as `sys-apps/kekkai-3.10.2-r1`. The ebuild fetches the series as the release asset
