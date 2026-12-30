@@ -35,8 +35,8 @@ Packaged as `sys-apps/kekkai-3.10.3`. The ebuild fetches the series as the relea
 - fmt and clippy `-D warnings` clean, with and without `test-hooks`; each of the 20 patches compiles at its
   place in the series. The same clippy for macOS, types only: nothing was linked or run on a Mac.
 - `/etc/hostname` in real jails, as a regular file, as a symlink inside `/etc` and as one that leaves it: the
-  jail's name, never the host's, as with 3.10.2-r1. The two test files that read it also pass on a machine where
-  it is a symlink, and fail there with upstream's rule.
+  jail's name (with `--minimal-etc` and a symlink, no name), never the host's, as with 3.10.2-r1. The two test
+  files that read it also pass on a machine where it is a symlink, and fail there with upstream's rule.
 - With the options that Zeo passes, in a real jail: 23 checks from the inside answer as they do with
   3.10.2-r1, and `--help` is 3.10.2-r1's, line by line.
 - `sys-apps/kekkai-3.10.3` through Portage on the build host, from an archive built off a scratch tag:
