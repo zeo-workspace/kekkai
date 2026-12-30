@@ -57,7 +57,7 @@ stat -f on /, /usr and a relative path, fstatvfs on stdin.
 Written against ai-jail (it applies before kekkai-rename.patch).
 
 diff --git a/README.md b/README.md
-index 0d943fa..1219f2f 100644
+index 9dd2fb6..6137239 100644
 --- a/README.md
 +++ b/README.md
 @@ -1105,9 +1105,14 @@ filter sends those two calls to ai-jail outside it

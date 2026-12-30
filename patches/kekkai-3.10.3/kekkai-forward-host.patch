@@ -101,7 +101,7 @@ index d410d8d..17f8922 100644
  Changing this order can break the sandbox. The tmpfs for `$HOME` must come before the individual dotfile bind mounts. Overlay maps come after the home/dotfile mounts (so an overlay on a home path sits on top). User mounts and overlay maps whose destination sits **inside** the project directory are emitted after the project mount — bwrap gives the later mount precedence, so emitting them earlier lets the project bind silently shadow them (issue #83: `--map .git` stayed writable and in-project overlay writes hit the real files). Mask and deny overlays come after those so they still win. Overlay storage hide comes last among the discovered groups, after the project mount, so it masks the upper/work layers the project mount would otherwise expose. Group 27 is emitted programmatically at the end of `build`/`dry_run`, not discovered with the rest: all its members must sit on top of the `/tmp` tmpfs from group 1.
  
 diff --git a/README.md b/README.md
-index ac97476..690817c 100644
+index bd22151..0f27952 100644
 --- a/README.md
 +++ b/README.md
 @@ -332,7 +332,10 @@ an allowed hostname. For a self-hosted service, use the trusted

@@ -87,7 +87,7 @@ index cd60574..07789f2 100644
  repository = "https://github.com/akitaonrails/ai-jail"
  readme = "README.md"
 diff --git a/README.md b/README.md
-index c97b192..e1691e9 100644
+index ebafd1a..73e0ca7 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,5 +1,13 @@

@@ -965,7 +965,7 @@ index bdc9ac6..ea2ca9d 100644
          }
          let prepared = prepare_seatbelt_config(config)?;
 diff --git a/tests/mask_host.rs b/tests/mask_host.rs
-index 3853237..7ebec86 100644
+index 3853237..27e75f9 100644
 --- a/tests/mask_host.rs
 +++ b/tests/mask_host.rs
 @@ -413,3 +413,81 @@ fn overlay_system_alone_is_refused() {
@@ -1016,12 +1016,12 @@ index 3853237..7ebec86 100644
 +        assert_eq!(field(&text, absent), "absent", "{absent}: {text}");
 +    }
 +    // Not the host's: the sandbox's own, bound over the tmpfs.
-+    if std::path::Path::new("/etc/hostname")
++    // A link the host has there is not in the allowlist, so there is no name.
++    let regular = std::path::Path::new("/etc/hostname")
 +        .symlink_metadata()
-+        .is_ok_and(|metadata| metadata.is_file())
-+    {
-+        assert_eq!(field(&text, "etc_hostname"), "ai-sandbox", "{text}");
-+    }
++        .is_ok_and(|metadata| metadata.is_file());
++    let expected = if regular { "ai-sandbox" } else { "none" };
++    assert_eq!(field(&text, "etc_hostname"), expected, "{text}");
 +    if std::path::Path::new("/etc/passwd").exists() {
 +        assert_eq!(field(&text, "passwd"), "present", "{text}");
 +        assert_ne!(field(&text, "user"), "none", "{text}");

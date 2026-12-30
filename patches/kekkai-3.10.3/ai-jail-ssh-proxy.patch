@@ -15,7 +15,7 @@ Only the Linux sandbox uses the module; off Linux it is marked as unused, so
 a check there with warnings denied shows what is wrong and nothing else.
 
 diff --git a/README.md b/README.md
-index 6762678..78a3430 100644
+index a11dffe..0f1414a 100644
 --- a/README.md
 +++ b/README.md
 @@ -389,6 +389,28 @@ version: one request per connection (`Connection: close`), no WebSocket or

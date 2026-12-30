@@ -3,8 +3,8 @@ zeo/ebuild-370): the sandbox's host name is NAME instead of ai-sandbox, one
 DNS label, and one name reaches everything that reads one -- bwrap's UTS
 namespace, the sandbox's /etc/hosts, the /etc/hostname bound over the
 host's (which named this machine even under --mask-host) and, with
---syscall-view, uname(2). Runtime only, never saved; needs no --mask-host. Must follow
-ai-jail-minimal-etc.patch.
+--syscall-view, uname(2). Runtime only, never saved; needs no --mask-host.
+Must follow ai-jail-minimal-etc.patch.
 
 Only the Linux sandbox uses hostname.rs's files; off Linux the module is
 marked as unused (2026-12-24), so a check there with warnings denied shows
@@ -30,7 +30,7 @@ index a251108..b4e1e72 100644
  3. GPU devices, then KVM device (`--kvm`, `/dev/kvm`)
  4. Docker socket
 diff --git a/README.md b/README.md
-index 94487de..97d68d4 100644
+index 94487de..cebb18c 100644
 --- a/README.md
 +++ b/README.md
 @@ -1033,6 +1033,16 @@ the tmpfs is remounted read-only once the binds inside it are made. With
@@ -58,6 +58,17 @@ index 94487de..97d68d4 100644
  --browser[=hard|soft]           isolated browser profile (needs --network --display)
  --dry-run                       print the backend invocation
  --init                          write configuration and exit
+@@ -1407,8 +1418,8 @@ entirely with `--no-mise`.
+ ## Platform and threat model
+ 
+ Linux uses namespace isolation and, where available, Landlock, seccomp, and
+-resource limits. Its sandbox hostname is `ai-sandbox`; a regular
+-`/etc/hostname` file reports the same name inside the sandbox.
++resource limits. Its sandbox hostname is `ai-sandbox`, unless
++`--hostname` names it; `/etc/hostname` reports the same name inside the sandbox.
+ macOS has no global filesystem reads, network, or host IPC by default;
+ `--agent-state` and other state mounts work on both platforms.
+ An Xcode.app selected with `xcode-select` is readable, so its `clang`, `make`,
 diff --git a/docs/CLI_TUI_PARITY.md b/docs/CLI_TUI_PARITY.md
 index 7dfbcad..7e0c37c 100644
 --- a/docs/CLI_TUI_PARITY.md
@@ -781,8 +792,27 @@ index c81c9d4..9dfde42 100644
  #[test]
  fn utsname_cuts_a_long_value_and_keeps_its_terminator() {
      let a = Answers {
+diff --git a/tests/jail_hostname.rs b/tests/jail_hostname.rs
+index 3d32bd4..0164985 100644
+--- a/tests/jail_hostname.rs
++++ b/tests/jail_hostname.rs
+@@ -8,11 +8,9 @@ use common::{assert_ok, run_in};
+ #[test]
+ fn every_source_of_the_host_name_agrees() {
+     require_bwrap!();
+-    if !std::path::Path::new("/etc/hostname")
+-        .symlink_metadata()
+-        .is_ok_and(|metadata| metadata.is_file())
+-    {
+-        eprintln!("SKIPPED: this host has no regular /etc/hostname file");
++    // Followed: the target of a link is covered too.
++    if !std::path::Path::new("/etc/hostname").is_file() {
++        eprintln!("SKIPPED: this host has no /etc/hostname file");
+         return;
+     }
+     let out = run_in(
 diff --git a/tests/mask_host.rs b/tests/mask_host.rs
-index 7ebec86..028043b 100644
+index 27e75f9..6ac41b5 100644
 --- a/tests/mask_host.rs
 +++ b/tests/mask_host.rs
 @@ -491,3 +491,60 @@ fn minimal_etc_alone_is_refused() {

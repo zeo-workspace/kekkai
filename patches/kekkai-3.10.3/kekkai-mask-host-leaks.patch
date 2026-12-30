@@ -90,7 +90,7 @@ Linux reads it.
 Written against ai-jail (it applies before kekkai-rename.patch).
 
 diff --git a/README.md b/README.md
-index 91b670d..0d943fa 100644
+index 2f81932..9dd2fb6 100644
 --- a/README.md
 +++ b/README.md
 @@ -1082,6 +1082,11 @@ sandbox:
@@ -1263,7 +1263,7 @@ index 195084b..560bbb3 100644
  #[cfg(target_os = "linux")]
  mod syscall_view;
 diff --git a/tests/mask_host.rs b/tests/mask_host.rs
-index 028043b..89f34df 100644
+index 6ac41b5..032f440 100644
 --- a/tests/mask_host.rs
 +++ b/tests/mask_host.rs
 @@ -548,3 +548,77 @@ fn hostname_that_is_not_one_label_is_refused() {

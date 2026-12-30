@@ -53,7 +53,7 @@ claude_dir_destination_is_checked expects a pair to be accepted on Linux only:
 the first build on a Mac (2026-12-23) failed on it (tests only).
 
 diff --git a/README.md b/README.md
-index 1219f2f..ac97476 100644
+index 6137239..bd22151 100644
 --- a/README.md
 +++ b/README.md
 @@ -1358,9 +1358,9 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]

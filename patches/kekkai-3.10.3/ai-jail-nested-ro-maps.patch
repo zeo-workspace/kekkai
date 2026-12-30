@@ -79,7 +79,7 @@ index b4e1e72..7e7ee8c 100644
  21. Project directory (pwd, rw or ro depending on mode)
  22. In-project agent-state mounts, then in-project user mounts (after the project bind; masks and deny overlays still follow both)
 diff --git a/README.md b/README.md
-index 78a3430..91b670d 100644
+index 0f1414a..2f81932 100644
 --- a/README.md
 +++ b/README.md
 @@ -960,6 +960,51 @@ _directory_ — a directory's mount covers files replaced within it — or
