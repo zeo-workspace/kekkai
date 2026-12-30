@@ -30,14 +30,13 @@ Packaged as `sys-apps/kekkai-3.10.3`. The ebuild fetches the series as the relea
 
 ### Evidence
 
-**To run again before the tag:** the runs below came before the last change to `ai-jail-hostname`, which
-covers a symlinked `/etc/hostname` in every jail. Since then only `verify.sh` has run.
-
 - On the build host (2026-12-30), in the small machine of 3.10.1's evidence, nothing skipped and
   `test-hooks` on: 2241 passed, none failed, 16 ignored. Without `test-hooks`: 2190 passed, none failed.
 - fmt and clippy `-D warnings` clean, with and without `test-hooks`; each of the 20 patches compiles at its
   place in the series. The same clippy for macOS, types only: nothing was linked or run on a Mac.
-- `/etc/hostname` in real jails, as a regular file and as a symlink: the answers above.
+- `/etc/hostname` in real jails, as a regular file, as a symlink inside `/etc` and as one that leaves it: the
+  jail's name, never the host's, as with 3.10.2-r1. The two test files that read it also pass on a machine where
+  it is a symlink, and fail there with upstream's rule.
 - With the options that Zeo passes, in a real jail: 23 checks from the inside answer as they do with
   3.10.2-r1, and `--help` is 3.10.2-r1's, line by line.
 - `sys-apps/kekkai-3.10.3` through Portage on the build host, from an archive built off a scratch tag:
