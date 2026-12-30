@@ -57,7 +57,7 @@ stat -f on /, /usr and a relative path, fstatvfs on stdin.
 Written against ai-jail (it applies before kekkai-rename.patch).
 
 diff --git a/README.md b/README.md
-index 214541b..5bbd4d4 100644
+index 0d943fa..1219f2f 100644
 --- a/README.md
 +++ b/README.md
 @@ -1105,9 +1105,14 @@ filter sends those two calls to ai-jail outside it
@@ -79,7 +79,7 @@ index 214541b..5bbd4d4 100644
  `--minimal-etc` (with `--mask-host`) replaces the read-only bind of the host's
  whole `/etc` with a tmpfs holding only what programs read at run time:
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 4a9e05c..0675e5d 100644
+index 9e50a37..0fef645 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
 @@ -899,8 +899,11 @@ stacked too deep (some containers: `Invalid argument`).

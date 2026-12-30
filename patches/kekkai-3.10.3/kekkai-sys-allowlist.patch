@@ -87,12 +87,12 @@ index 7e0c37c..fed16e4 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 9dc17e8..07aa41a 100644
+index 4bf9b1f..c31cca3 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -911,6 +911,22 @@ target, which a plain sandbox leaves alone. The name is one DNS label --
- lowercase letters, digits and hyphens, at most 63 -- and anything else is
- refused.
+@@ -910,6 +910,22 @@ sandbox gets that `/etc/hostname` either way; when the host's is a symlink,
+ its target is covered. The name is one DNS label -- lowercase letters, digits
+ and hyphens, at most 63 -- and anything else is refused.
  
 +Under `--mask-host`, `/sys` is a read-only tmpfs holding an allow-list
 +rather than the host's whole sysfs: the sandbox's own cgroup, the synthetic
@@ -339,7 +339,7 @@ index 3b8ff2b..863d577 100644
      }
  
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 51cc0e0..8871ac7 100644
+index 079ba7b..d8d5e49 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -295,9 +295,10 @@ struct MountSet {
@@ -431,7 +431,7 @@ index 51cc0e0..8871ac7 100644
  /// `--minimal-etc`: replace the base bind of `/etc` with a tmpfs holding
  /// the allowlisted entries of `host_etc`, in place, so the binds the base
  /// makes inside `/etc` after it (hosts, resolv.conf) still land on top.
-@@ -1983,7 +2027,7 @@ pub fn build(
+@@ -1972,7 +2016,7 @@ pub fn build(
          // `--syscall-view`: the helper's end of the supervisor's socket
          // pair, before the wrapper's own `--`.
          if config.syscall_view {
@@ -440,7 +440,7 @@ index 51cc0e0..8871ac7 100644
              let separator = wrapper_args.pop();
              wrapper_args.push(super::syscall_view::FD_FLAG.into());
              wrapper_args.push(fd.to_string());
-@@ -6788,6 +6832,120 @@ mod tests {
+@@ -6777,6 +6821,120 @@ mod tests {
          assert!(!plain.iter().any(|a| a == "/proc/cpuinfo"));
      }
  

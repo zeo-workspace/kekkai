@@ -15,7 +15,7 @@ Only the Linux sandbox uses the module; off Linux it is marked as unused, so
 a check there with warnings denied shows what is wrong and nothing else.
 
 diff --git a/README.md b/README.md
-index e43a376..e7a418f 100644
+index 6762678..78a3430 100644
 --- a/README.md
 +++ b/README.md
 @@ -389,6 +389,28 @@ version: one request per connection (`Connection: close`), no WebSocket or
@@ -413,10 +413,10 @@ index 7f0466b..f7adf18 100644
      fn e2e_http_absolute_form_non_secret_host_is_405() {
          // Allowlisted but not secret-bound: no termination, today's 405.
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 82f7137..9cc4512 100644
+index 0922a99..ccf85e1 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
-@@ -2348,6 +2348,20 @@ fn proxy_socket_mount_args(
+@@ -2337,6 +2337,20 @@ fn proxy_socket_mount_args(
                      );
                  }
              }
@@ -437,7 +437,7 @@ index 82f7137..9cc4512 100644
              Ok(args)
          }
          // Filtered egress without the outer proxy would silently mean
-@@ -2359,6 +2373,40 @@ fn proxy_socket_mount_args(
+@@ -2348,6 +2362,40 @@ fn proxy_socket_mount_args(
      }
  }
  
@@ -478,7 +478,7 @@ index 82f7137..9cc4512 100644
  /// Port forwards and publishes: bind each host-side bridge socket into
  /// the sandbox at its fixed per-port path. Same placement and reasoning
  /// as the proxy socket above. Fails closed when a configured port has no
-@@ -2694,6 +2742,7 @@ fn discover_mounts_full(
+@@ -2683,6 +2731,7 @@ fn discover_mounts_full(
          if !config.secret_hosts.is_empty() {
              vars.extend(crate::tls_inject::env_vars());
          }
@@ -486,7 +486,7 @@ index 82f7137..9cc4512 100644
          vars
      } else {
          vec![]
-@@ -6880,6 +6929,39 @@ mod tests {
+@@ -6869,6 +6918,39 @@ mod tests {
          }));
      }
  

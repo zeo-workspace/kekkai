@@ -101,7 +101,7 @@ index d410d8d..17f8922 100644
  Changing this order can break the sandbox. The tmpfs for `$HOME` must come before the individual dotfile bind mounts. Overlay maps come after the home/dotfile mounts (so an overlay on a home path sits on top). User mounts and overlay maps whose destination sits **inside** the project directory are emitted after the project mount — bwrap gives the later mount precedence, so emitting them earlier lets the project bind silently shadow them (issue #83: `--map .git` stayed writable and in-project overlay writes hit the real files). Mask and deny overlays come after those so they still win. Overlay storage hide comes last among the discovered groups, after the project mount, so it masks the upper/work layers the project mount would otherwise expose. Group 27 is emitted programmatically at the end of `build`/`dry_run`, not discovered with the rest: all its members must sit on top of the `/tmp` tmpfs from group 1.
  
 diff --git a/README.md b/README.md
-index bd06ebe..5dfb61b 100644
+index ac97476..690817c 100644
 --- a/README.md
 +++ b/README.md
 @@ -332,7 +332,10 @@ an allowed hostname. For a self-hosted service, use the trusted
@@ -174,7 +174,7 @@ index bd06ebe..5dfb61b 100644
  ### Sandbox web UIs from the host: `--publish-port PORT`
  
  The reverse of `--forward-port`, on Linux. A web UI or dev server started
-@@ -1346,6 +1400,7 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]
+@@ -1345,6 +1399,7 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]
  --env NAME[=VALUE]              forward or set an environment variable (repeatable)
  --forward-port PORT             relay host 127.0.0.1:PORT into the sandbox (Linux and macOS, repeatable)
  --allow-loopback-connect        OPEN: reach ALL host loopback services (macOS only; default off)
@@ -233,7 +233,7 @@ index 66d8636..4b71ef0 100644
    screen. It shows only platform-relevant entries, never changes a preset, and
    uses the same immediate ALLOWED toggles and explicit OPEN dialogs as the main
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 14186fe..66df9c9 100644
+index 67f3757..4003f2b 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
 @@ -272,6 +272,29 @@ only that port for the entry, including for private addresses.
@@ -2316,10 +2316,10 @@ index 0e5b85b..43c999b 100644
          self.port
      }
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 28fe3a4..f0dd13e 100644
+index c7676ed..a9f45e7 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
-@@ -1738,6 +1738,7 @@ fn resolve_landlock_wrapper(
+@@ -1727,6 +1727,7 @@ fn resolve_landlock_wrapper(
          // Port forwards and publishes need it for the same reason: their
          // bridges.
          && config.forward_ports().is_empty()
@@ -2327,7 +2327,7 @@ index 28fe3a4..f0dd13e 100644
          && config.publish_ports().is_empty()
          // Explicit limits and the CPU set are applied only by the
          // wrapper; skipping it would drop them while `--dry-run` and the
-@@ -1916,8 +1917,9 @@ fn landlock_wrapper_args_with_ecryptfs(
+@@ -1905,8 +1906,9 @@ fn landlock_wrapper_args_with_ecryptfs(
      }
      // Port forwards: the inner config must see them too -- the wrapper
      // spawns one in-sandbox bridge per port, and lockdown's Landlock V4
@@ -2339,7 +2339,7 @@ index 28fe3a4..f0dd13e 100644
          args.push("--forward-port".into());
          args.push(port.to_string());
      }
-@@ -2509,10 +2511,11 @@ fn bridge_socket_mount_args(
+@@ -2498,10 +2500,11 @@ fn bridge_socket_mount_args(
      config: &Config,
      sockets: &super::BridgeSockets,
  ) -> Result<Vec<String>, String> {
@@ -2352,7 +2352,7 @@ index 28fe3a4..f0dd13e 100644
              &sockets.forward,
              "--forward-port",
              crate::proxy::forward_in_sandbox_path as fn(u16) -> PathBuf,
-@@ -6742,6 +6745,63 @@ mod tests {
+@@ -6731,6 +6734,63 @@ mod tests {
          assert!(result.unwrap_err().contains("--forward-port 8080"));
      }
  

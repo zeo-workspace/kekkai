@@ -13,9 +13,8 @@ what is wrong and nothing else.
 Since 3.10.3 the /etc/hostname bind is ai-jail's own (akitaonrails/ai-jail#314),
 and this patch only gives it the name. Upstream leaves a symlinked
 /etc/hostname alone, because its target may be a shared file or lie outside the
-base mounts. With --mask-host or --hostname that would show the host's name
-again, so there the target is covered, as this patch always did; a plain
-sandbox does as upstream does.
+base mounts. That shows the host's name in the sandbox, so here the target is
+covered in every sandbox, as this patch always did (operator, 2026-12-30).
 
 diff --git a/CLAUDE.md b/CLAUDE.md
 index a251108..b4e1e72 100644
@@ -31,10 +30,10 @@ index a251108..b4e1e72 100644
  3. GPU devices, then KVM device (`--kvm`, `/dev/kvm`)
  4. Docker socket
 diff --git a/README.md b/README.md
-index 94487de..947314e 100644
+index 94487de..97d68d4 100644
 --- a/README.md
 +++ b/README.md
-@@ -1033,6 +1033,17 @@ the tmpfs is remounted read-only once the binds inside it are made. With
+@@ -1033,6 +1033,16 @@ the tmpfs is remounted read-only once the binds inside it are made. With
  `--overlay-system`, the entries bound into it still name the host's disk in
  `/proc/self/mountinfo`; `/etc` itself reads `tmpfs`.
  
@@ -44,15 +43,14 @@ index 94487de..947314e 100644
 +namespace), the sandbox's `/etc/hosts`, an `/etc/hostname` bound over the
 +host's, and `uname(2)` under `--syscall-view`. Without `--hostname` that file
 +reads `ai-sandbox`. Where the host's `/etc/hostname` is a symlink, its target
-+is covered only under `--hostname` or `--mask-host`; a plain sandbox leaves it
-+alone. The name must be one DNS label -- 1 to 63 lowercase letters, digits and
-+hyphens, not starting or ending with a hyphen -- and is refused otherwise. It
-+needs no `--mask-host`, is never saved, and is ignored on macOS.
++is covered. The name must be one DNS label -- 1 to 63 lowercase letters, digits
++and hyphens, not starting or ending with a hyphen -- and is refused otherwise.
++It needs no `--mask-host`, is never saved, and is ignored on macOS.
 +
  The allowed CPUs are the `--cpus` set, else the process's affinity
  (`taskset`), trimmed to the cgroup's `cpu.max` rounded up to whole CPUs; the
  memory limit is the smallest `memory.max` from the sandbox's cgroup up to the
-@@ -1257,6 +1268,7 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]
+@@ -1257,6 +1267,7 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]
  --overlay-system                with --mask-host: /usr, /etc, /opt through read-only overlays (Linux; not saved)
  --syscall-view                  with --mask-host: uname(2) and sysinfo(2) answered by ai-jail (Linux; not saved)
  --minimal-etc                   with --mask-host: /etc holds only a run-time allowlist (Linux; not saved)
@@ -77,20 +75,19 @@ index 7dfbcad..7e0c37c 100644
  
  ## Release rule
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 77ee3bf..9dc17e8 100644
+index 77ee3bf..4bf9b1f 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
-@@ -903,6 +903,14 @@ configuration are absent. Symlinks are recreated and resolve inside the
+@@ -903,6 +903,13 @@ configuration are absent. Symlinks are recreated and resolve inside the
  sandbox. The full list, with the reason for each entry, is in
  `src/sandbox/minimal_etc.rs`.
  
 +`--hostname NAME` (never saved; needs no `--mask-host`) names the sandbox
 +instead of `ai-sandbox`: `uname -n`, `/etc/hosts`, an `/etc/hostname` bound
-+over the host's and, under `--syscall-view`, `uname(2)` all read it. When the
-+host's `/etc/hostname` is a symlink, `--hostname` and `--mask-host` cover its
-+target, which a plain sandbox leaves alone. The name is one DNS label --
-+lowercase letters, digits and hyphens, at most 63 -- and anything else is
-+refused.
++over the host's and, under `--syscall-view`, `uname(2)` all read it. The
++sandbox gets that `/etc/hostname` either way; when the host's is a symlink,
++its target is covered. The name is one DNS label -- lowercase letters, digits
++and hyphens, at most 63 -- and anything else is refused.
 +
  A nested sandbox can no longer mount its own `/proc` under `--mask-host`; with
  ai-jail's default Landlock and seccomp a nested sandbox is refused anyway, so
@@ -343,7 +340,7 @@ index e0ff55d..a5989a2 100644
      }
  
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index d9fef09..7396f73 100644
+index d9fef09..59fb510 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -375,6 +375,7 @@ impl MountSet {
@@ -418,45 +415,34 @@ index d9fef09..7396f73 100644
          hostname_file: None,
          resolv_path,
          resolv_dest,
-@@ -1291,30 +1292,44 @@ pub fn prepare() -> Result<SandboxGuard, String> {
+@@ -1291,30 +1292,33 @@ pub fn prepare() -> Result<SandboxGuard, String> {
          host_view: std::cell::OnceCell::new(),
          syscall_view: std::cell::OnceCell::new(),
      };
 -    guard.hostname_file = new_hostname_file(Path::new("/etc/hostname"))?;
-+    guard.hostname_file = new_hostname_file(
-+        Path::new("/etc/hostname"),
-+        hostname,
-+        config.mask_host || config.hostname.is_some(),
-+    )?;
++    guard.hostname_file =
++        new_hostname_file(Path::new("/etc/hostname"), hostname)?;
      Ok(guard)
  }
  
 -/// Replace a regular hostname file at its own path. A symlink may point to a
 -/// shared file or outside the sandbox's base mounts.
 +/// The sandbox's `/etc/hostname`, naming the jail, with the path it covers.
-+/// `None` when there is nothing to cover. A symlink may point to a shared
-+/// file or outside the sandbox's base mounts, so its target is covered only
-+/// with `follow_link`: a jail that hides the host or has a name of its own
-+/// must not read the host's there.
++/// `None` when there is nothing to cover. Of a symlink the target is covered:
++/// left alone, it would show the host's name in every jail.
  fn new_hostname_file(
 -    dest: &Path,
 +    etc_hostname: &Path,
 +    hostname: &str,
-+    follow_link: bool,
  ) -> Result<Option<(PathBuf, PathBuf)>, String> {
 -    if !dest
 -        .symlink_metadata()
 -        .is_ok_and(|metadata| metadata.is_file())
 -    {
-+    let dest = if follow_link {
-+        std::fs::canonicalize(etc_hostname).ok()
-+    } else {
-+        Some(etc_hostname.to_path_buf())
-+    };
-+    let Some(dest) = dest.filter(|dest| {
-+        dest.symlink_metadata()
-+            .is_ok_and(|metadata| metadata.is_file())
-+    }) else {
++    let Some(dest) = std::fs::canonicalize(etc_hostname)
++        .ok()
++        .filter(|dest| dest.is_file())
++    else {
          return Ok(None);
 -    }
 +    };
@@ -474,7 +460,7 @@ index d9fef09..7396f73 100644
  }
  
  fn resolved_hosts_dest() -> PathBuf {
-@@ -1922,6 +1937,7 @@ pub fn build(
+@@ -1922,6 +1926,7 @@ pub fn build(
  
      opt_args.extend(mount_set.isolation_args(
          project_dir,
@@ -482,7 +468,7 @@ index d9fef09..7396f73 100644
          lockdown,
          config.network_enabled(),
          config.inherit_env_enabled(),
-@@ -2460,6 +2476,7 @@ fn build_dry_run_args_forwarded(
+@@ -2460,6 +2465,7 @@ fn build_dry_run_args_forwarded(
  
      args.extend(mount_set.isolation_args(
          project_dir,
@@ -490,7 +476,7 @@ index d9fef09..7396f73 100644
          lockdown,
          config.network_enabled(),
          config.inherit_env_enabled(),
-@@ -10209,6 +10226,7 @@ mod tests {
+@@ -10209,6 +10215,7 @@ mod tests {
  
          let args = set.isolation_args(
              Path::new("/home/u/project"),
@@ -498,7 +484,7 @@ index d9fef09..7396f73 100644
              false,
              true,
              false,
-@@ -10486,37 +10504,75 @@ mod tests {
+@@ -10486,37 +10493,68 @@ mod tests {
  
      #[test]
      fn prepare_creates_private_hosts_file() {
@@ -550,9 +536,7 @@ index d9fef09..7396f73 100644
 +            let hosts = std::fs::read_to_string(guard.hosts_path()).unwrap();
 +            assert!(hosts.contains(&format!("localhost {name}\n")), "{hosts}");
 +            let Some((src, dest)) = guard.hostname_mount() else {
-+                assert!(
-+                    !host.symlink_metadata().is_ok_and(|meta| meta.is_file())
-+                );
++                assert!(!host.is_file(), "a host that has one gets it covered");
 +                continue;
 +            };
 +            assert_eq!(
@@ -570,20 +554,15 @@ index d9fef09..7396f73 100644
  
      #[test]
 -    fn hostname_mount_skips_missing_files_and_symlinks() {
-+    fn hostname_mount_covers_a_link_only_when_asked_to() {
++    fn hostname_mount_covers_the_target_of_a_link() {
          let (path, _file) =
              new_private_file("hostname-test", "hostname fixture").unwrap();
          let link = path.with_extension("link");
 -        assert!(new_hostname_file(&link).unwrap().is_none());
-+        for follow in [false, true] {
-+            let missing = new_hostname_file(&link, "jail", follow).unwrap();
-+            assert!(missing.is_none(), "{follow}");
-+        }
++        assert!(new_hostname_file(&link, "jail").unwrap().is_none());
          std::os::unix::fs::symlink(&path, &link).unwrap();
 -        assert!(new_hostname_file(&link).unwrap().is_none());
-+        assert!(new_hostname_file(&link, "jail", false).unwrap().is_none());
-+        let (src, dest) =
-+            new_hostname_file(&link, "jail", true).unwrap().unwrap();
++        let (src, dest) = new_hostname_file(&link, "jail").unwrap().unwrap();
 +        assert_eq!(dest, std::fs::canonicalize(&path).unwrap());
 +        assert_eq!(std::fs::read_to_string(&src).unwrap(), "jail\n");
 +        std::fs::remove_file(src).unwrap();

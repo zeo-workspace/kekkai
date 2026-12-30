@@ -90,7 +90,7 @@ Linux reads it.
 Written against ai-jail (it applies before kekkai-rename.patch).
 
 diff --git a/README.md b/README.md
-index 8bc28e0..214541b 100644
+index 91b670d..0d943fa 100644
 --- a/README.md
 +++ b/README.md
 @@ -1082,6 +1082,11 @@ sandbox:
@@ -124,7 +124,7 @@ index 8bc28e0..214541b 100644
  `--hostname NAME` gives the sandbox a host name other than `ai-sandbox`, so a
  caller can make each project look like a machine of its own. One name
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 07aa41a..4a9e05c 100644
+index c31cca3..9e50a37 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
 @@ -858,7 +858,7 @@ launch, as a wrapper such as an editor does with a directory per project.
@@ -238,7 +238,7 @@ index c563569..ff9db9d 100644
      fn filtered_child_env_drops_credentials_by_default() {
          let env = filtered_child_env(&[], &sample_host_env());
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 8871ac7..5cca707 100644
+index d8d5e49..fdda926 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
 @@ -237,6 +237,9 @@ struct MountSet {
@@ -379,7 +379,7 @@ index 8871ac7..5cca707 100644
      mount_set.base.splice(at..=at, mounts);
      mount_set.etc_seal = vec![Mount::RemountRo { dest: etc.into() }];
  }
-@@ -2985,6 +3035,7 @@ fn discover_mounts_full(
+@@ -2974,6 +3024,7 @@ fn discover_mounts_full(
          // Filled by apply_host_view under --mask-host.
          host_view: Vec::new(),
          unshare_cgroup: false,
@@ -387,7 +387,7 @@ index 8871ac7..5cca707 100644
      };
      // --state-root: the sandbox's $HOME and /tmp on disk instead of tmpfs.
      // Every bind ai-jail layers over $HOME stays where it was; only the
-@@ -6977,7 +7028,10 @@ mod tests {
+@@ -6966,7 +7017,10 @@ mod tests {
              ],
              ..MountSet::default()
          };
@@ -399,7 +399,7 @@ index 8871ac7..5cca707 100644
          let _ = std::fs::remove_dir_all(&host_etc);
          let args = set.all_mount_args();
          let at = |needle: &[&str]| {
-@@ -7015,7 +7069,10 @@ mod tests {
+@@ -7004,7 +7058,10 @@ mod tests {
      #[test]
      fn minimal_etc_without_an_etc_bind_changes_nothing() {
          let mut set = MountSet::default();
@@ -411,7 +411,7 @@ index 8871ac7..5cca707 100644
          assert!(set.all_mount_args().is_empty());
      }
  
-@@ -10733,6 +10790,47 @@ mod tests {
+@@ -10722,6 +10779,47 @@ mod tests {
          );
      }
  

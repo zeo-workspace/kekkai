@@ -87,7 +87,7 @@ index cd60574..07789f2 100644
  repository = "https://github.com/akitaonrails/ai-jail"
  readme = "README.md"
 diff --git a/README.md b/README.md
-index 7d76287..408ceab 100644
+index c97b192..e1691e9 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,5 +1,13 @@
@@ -841,10 +841,10 @@ index fc103a8..a19645c 100644
                  }
                  Ok(true)
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index f0dd13e..b021e61 100644
+index a9f45e7..7d81c13 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
-@@ -7449,7 +7449,7 @@ mod tests {
+@@ -7438,7 +7438,7 @@ mod tests {
      }
  
      /// `--browser=soft` must produce a persistent rw bind at the
@@ -853,7 +853,7 @@ index f0dd13e..b021e61 100644
      /// and the dir must be created on disk so bwrap's bind has
      /// something to point at.
      #[test]
-@@ -7473,7 +7473,7 @@ mod tests {
+@@ -7462,7 +7462,7 @@ mod tests {
              false,
          );
  
@@ -862,7 +862,7 @@ index f0dd13e..b021e61 100644
          let bind_present = mounts.iter().any(|m| matches!(
              m,
              Mount::Bind { src, dest } if src == &expected && dest == &expected
-@@ -7520,7 +7520,7 @@ mod tests {
+@@ -7509,7 +7509,7 @@ mod tests {
          )
          .unwrap();
  
@@ -871,7 +871,7 @@ index f0dd13e..b021e61 100644
          assert!(
              output.contains(&state.display().to_string()),
              "dry run should still show the profile bind: {output}"
-@@ -9181,7 +9181,7 @@ mod tests {
+@@ -9170,7 +9170,7 @@ mod tests {
          )
          .unwrap();
  
@@ -880,7 +880,7 @@ index f0dd13e..b021e61 100644
          assert!(state.is_dir());
          assert!(args.windows(3).any(|w| {
              w[0] == "--bind"
-@@ -11954,7 +11954,7 @@ nameserver 8.8.8.8
+@@ -11936,7 +11936,7 @@ nameserver 8.8.8.8
          std::fs::write(&lock, "").unwrap();
          let _data = EnvVarGuard::set("MISE_DATA_DIR", &data);
          let _xdg = EnvVarGuard::set("XDG_DATA_HOME", root.join("share"));

@@ -79,7 +79,7 @@ index b4e1e72..7e7ee8c 100644
  21. Project directory (pwd, rw or ro depending on mode)
  22. In-project agent-state mounts, then in-project user mounts (after the project bind; masks and deny overlays still follow both)
 diff --git a/README.md b/README.md
-index e7a418f..8bc28e0 100644
+index 78a3430..91b670d 100644
 --- a/README.md
 +++ b/README.md
 @@ -960,6 +960,51 @@ _directory_ — a directory's mount covers files replaced within it — or
@@ -156,10 +156,10 @@ index 3d752ab..3d79b5c 100644
  limits where available. Seccomp denies raw and packet sockets, with one
  narrow exception: `socket(AF_NETLINK, SOCK_RAW, NETLINK_ROUTE)`, which
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 9cc4512..51cc0e0 100644
+index ccf85e1..079ba7b 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
-@@ -5017,36 +5017,87 @@ fn mise_wrappers_lock_mount(extra: &[Mount], create: bool) -> Option<Mount> {
+@@ -5006,36 +5006,87 @@ fn mise_wrappers_lock_mount(extra: &[Mount], create: bool) -> Option<Mount> {
  }
  
  fn extra_mounts(rw_maps: &[PathBuf], ro_maps: &[PathBuf]) -> Vec<Mount> {
@@ -259,7 +259,7 @@ index 9cc4512..51cc0e0 100644
              });
          } else {
              output::warn(&format!(
-@@ -5056,24 +5107,48 @@ fn extra_mounts_with_check(
+@@ -5045,24 +5096,48 @@ fn extra_mounts_with_check(
          }
      }
  
@@ -319,7 +319,7 @@ index 9cc4512..51cc0e0 100644
          if path_exists(&spec.source) {
              mounts.push(Mount::Bind {
                  src: spec.source,
-@@ -7267,8 +7342,8 @@ mod tests {
+@@ -7256,8 +7331,8 @@ mod tests {
      fn extra_mounts_rw_child_overrides_ro_parent() {
          // Inject |_| true so the test is hermetic: it doesn't require
          // /usr or /usr/bin to exist on the host (they won't in the Nix
@@ -330,7 +330,7 @@ index 9cc4512..51cc0e0 100644
          let ro = vec![PathBuf::from("/usr")];
          let rw = vec![PathBuf::from("/usr/bin")];
          let mounts = extra_mounts_with_check(&rw, &ro, |_| true);
-@@ -7283,33 +7358,98 @@ mod tests {
+@@ -7272,33 +7347,98 @@ mod tests {
      }
  
      #[test]

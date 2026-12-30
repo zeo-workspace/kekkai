@@ -53,10 +53,10 @@ claude_dir_destination_is_checked expects a pair to be accepted on Linux only:
 the first build on a Mac (2026-12-23) failed on it (tests only).
 
 diff --git a/README.md b/README.md
-index 5bbd4d4..bd06ebe 100644
+index 1219f2f..ac97476 100644
 --- a/README.md
 +++ b/README.md
-@@ -1359,9 +1359,9 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]
+@@ -1358,9 +1358,9 @@ ai-jail [OPTIONS] [--] [COMMAND [ARGS...]]
  --docker / --no-docker          Docker/Podman daemon socket (daemon-owner authority; off by default)
  --systemd-user / --no-systemd-user  host user manager access (off by default)
  --ssh / --no-ssh                OPEN: full ~/.ssh and ambient-agent sharing (off by default)
@@ -70,7 +70,7 @@ index 5bbd4d4..bd06ebe 100644
                                  cap the whole sandbox (Linux, systemd user
                                  session; see Resource limits)
 diff --git a/docs/USER_GUIDE.md b/docs/USER_GUIDE.md
-index 0675e5d..14186fe 100644
+index 0fef645..67f3757 100644
 --- a/docs/USER_GUIDE.md
 +++ b/docs/USER_GUIDE.md
 @@ -845,7 +845,14 @@ Claude config, on disk under `DIR` instead of in memory:
@@ -476,10 +476,10 @@ index 863d577..45701ea 100644
 +    }
  }
 diff --git a/src/sandbox/bwrap.rs b/src/sandbox/bwrap.rs
-index 5cca707..28fe3a4 100644
+index fdda926..c7676ed 100644
 --- a/src/sandbox/bwrap.rs
 +++ b/src/sandbox/bwrap.rs
-@@ -3141,11 +3141,11 @@ fn discover_ssh(
+@@ -3130,11 +3130,11 @@ fn discover_ssh(
      (mounts, env)
  }
  
@@ -494,7 +494,7 @@ index 5cca707..28fe3a4 100644
          .map(|dir| {
              vec![("CLAUDE_CONFIG_DIR".into(), dir.display().to_string())]
          })
-@@ -3830,16 +3830,18 @@ fn discover_home_dotfiles_full(
+@@ -3819,16 +3819,18 @@ fn discover_home_dotfiles_full(
          }
      }
      if !lockdown
@@ -520,7 +520,7 @@ index 5cca707..28fe3a4 100644
      }
      mounts
  }
-@@ -11802,6 +11804,56 @@ nameserver 8.8.8.8
+@@ -11784,6 +11786,56 @@ nameserver 8.8.8.8
          let _ = std::fs::remove_dir_all(&tmp_root);
      }
  

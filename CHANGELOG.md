@@ -25,11 +25,13 @@ Packaged as `sys-apps/kekkai-3.10.3`. The ebuild fetches the series as the relea
   dependency and no option changed: the ebuild's `CRATES` are 3.10.2-r1's.
 - **`ai-jail-hostname`** is smaller: upstream took the jail's own `/etc/hostname` (`akitaonrails/ai-jail#314`)
   and creates its private files with mode 0600 from the start.
-- **A symlinked `/etc/hostname`** is now left alone in a plain jail, as upstream does, so there it reads the
-  host's name. `--mask-host` and `--hostname` still cover the link's target. Where the file is a regular one,
-  nothing changes.
+- **A symlinked `/etc/hostname`** still has its target covered in every jail, as in 3.10.2-r1. Upstream leaves
+  it alone, which shows the host's name; that part of the patch stays ours.
 
 ### Evidence
+
+**To run again before the tag:** the runs below came before the last change to `ai-jail-hostname`, which
+covers a symlinked `/etc/hostname` in every jail. Since then only `verify.sh` has run.
 
 - On the build host (2026-12-30), in the small machine of 3.10.1's evidence, nothing skipped and
   `test-hooks` on: 2241 passed, none failed, 16 ignored. Without `test-hooks`: 2190 passed, none failed.
